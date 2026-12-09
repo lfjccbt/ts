@@ -185,27 +185,25 @@
                 </div>
             </div>
 
-            <!-- TYPED QUESTIONS -->
+            <!-- TYPED QUESTIONS (Q1:, Q2: format) -->
             <div class="notepad-container" id="typedNotepadContainer" style="display: none;">
                 <div class="notepad-header" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
                     <h3>Typed Questions — Class <span id="typedNotepadClass">1D</span></h3>
                 </div>
                 <div class="format-hint">Format (blank line between questions):
 
-ID: 1
-Q: What is the SI unit of charge?
+Q1: What is the SI unit of charge?
 A) Ampere
 B) Coulomb
 C) Volt
 D) Ohm
 
-ID: 2
-Q: The value of g is ___ m/s².
+Q2: The value of g is ___ m/s².
 A) R
 B) C
 C) I
 D) D</div>
-                <textarea class="notepad-textarea" id="typedNotepadContent" placeholder="Type each question in the format shown above" style="font-family: 'Courier New', monospace; font-size: 15px; height: 350px; letter-spacing: 0; line-height: 1.5;"></textarea>
+                <textarea class="notepad-textarea" id="typedNotepadContent" placeholder="Type each question using Q1:, Q2:, A), B), C), D) — blank line between questions" style="font-family: 'Courier New', monospace; font-size: 15px; height: 350px; letter-spacing: 0; line-height: 1.5;"></textarea>
                 <div class="notepad-footer">
                     <div style="font-weight: 800; font-size: 20px; color: #000;">Questions: <span id="typedQuestionCount">0</span></div>
                 </div>
@@ -615,34 +613,47 @@ D) D</div>
             document.getElementById('typedQuestionCount').textContent = blocks.length;
         }
 
+        // ========== VALIDATION (Q1:, Q2: format) ==========
         function validateQuestionsTxt(text) {
             const errors = [];
             const blocks = text.trim().split(/\n\s*\n/);
             const seenIds = new Set();
+
             blocks.forEach((block, idx) => {
                 const n = idx + 1;
                 const lines = block.split('\n').map(l => l.trim()).filter(Boolean);
                 if (!lines.length) return;
+
                 let id = null, q = '', aCount = 0;
+
                 for (const line of lines) {
                     let m;
-                    if ((m = line.match(/^ID\s*:\s*(\d+)/i))) {
+                    // Question line: Q1: text   (also Q1) text / Q1. text)
+                    if ((m = line.match(/^Q\s*(\d+)\s*[:.\)]\s*(.*)$/i))) {
                         const parsed = parseInt(m[1]);
-                        if (seenIds.has(parsed)) errors.push(`Block ${n}: duplicate ID ${m[1]}`);
+                        if (seenIds.has(parsed)) errors.push(`Block ${n}: duplicate Q${m[1]}`);
                         seenIds.add(parsed);
                         id = m[1];
-                    } else if ((m = line.match(/^Q\s*:\s*(.*)/i))) {
-                        q = m[1].trim();
-                    } else if (/^[A-D]\s*[\).]\s+/i.test(line)) {
+                        q = (m[2] || '').trim();
+                        if (!q) errors.push(`Block ${n}: Q${m[1]} has no text after the colon`);
+                    }
+                    // Option line: A) text / A. text / A)text
+                    else if (/^[A-D]\s*[\).]\s*/i.test(line)) {
                         aCount++;
-                    } else {
-                        errors.push(`Block ${n}: invalid line "${line}"`);
+                    }
+                    // Legacy: ID: lines ignored (harmless)
+                    else if (/^ID\s*:/i.test(line)) {
+                        // ignore
+                    }
+                    else {
+                        errors.push(`Block ${n}: unrecognised line "${line}"`);
                     }
                 }
-                if (id === null) errors.push(`Block ${n}: missing ID`);
-                if (!q) errors.push(`Block ${n}: missing Q:`);
+
+                if (id === null) errors.push(`Block ${n}: missing Q1:, Q2:, etc.`);
                 if (aCount !== 4) errors.push(`Block ${n}: has ${aCount} options, expected 4`);
             });
+
             return errors;
         }
 
