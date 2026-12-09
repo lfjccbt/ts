@@ -1,0 +1,1259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LFJC Teacher Portal</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        body {
+            background: #f5f7fa;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 20px rgba(0,0,0,0.1);
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 25px;
+            text-align: center;
+            border-radius: 10px 10px 0 0;
+        }
+
+        .header h1 { font-size: 24px; margin-bottom: 5px; }
+        .header p { font-size: 14px; opacity: 0.9; }
+
+        .token-section {
+            background: #fef3c7;
+            padding: 15px 25px;
+            border-bottom: 1px solid #fde68a;
+        }
+
+        .token-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+
+        .token-container label {
+            font-weight: 600;
+            color: #92400e;
+            font-size: 14px;
+        }
+
+        .token-input {
+            flex: 1;
+            min-width: 250px;
+            padding: 10px 15px;
+            border: 1px solid #fcd34d;
+            border-radius: 8px;
+            font-size: 14px;
+            font-family: monospace;
+            background: #fffbeb;
+        }
+
+        .token-input:focus {
+            outline: none;
+            border-color: #667eea;
+            background: white;
+        }
+
+        .token-status { font-size: 12px; color: #92400e; }
+
+        .token-save-btn {
+            background: #10b981;
+            color: white;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+        }
+        .token-save-btn:hover { background: #059669; }
+
+        .date-section {
+            background: #f0f4f8;
+            padding: 15px 25px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .date-container {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .date-picker { display: flex; align-items: center; gap: 10px; }
+        .date-picker label { font-weight: 600; color: #2d3748; }
+        .date-picker input {
+            padding: 8px 12px;
+            border: 2px solid #cbd5e0;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        .date-note { font-size: 12px; color: #718096; margin-top: 8px; }
+
+        .main-content { padding: 25px; }
+
+        .form-group { margin-bottom: 25px; }
+        .form-group label {
+            display: block;
+            margin-bottom: 10px;
+            font-weight: 600;
+            color: #333;
+        }
+
+        .class-options {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+        }
+
+        .class-btn {
+            padding: 12px;
+            background: #f8f9fa;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            cursor: pointer;
+            text-align: center;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .class-btn:hover { border-color: #667eea; }
+        .class-btn.active {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+
+        .folder-options {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .folder-btn {
+            padding: 15px;
+            background: white;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            cursor: pointer;
+            text-align: center;
+            transition: all 0.2s;
+        }
+
+        .folder-btn:hover { transform: translateY(-2px); }
+        .folder-btn.active { border-color: transparent; }
+
+        .folder-btn.questions.active {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: white;
+        }
+
+        .folder-btn.answers.active {
+            background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+            color: white;
+        }
+
+        .folder-btn.typed.active {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+        }
+
+        .folder-btn h4 { margin-bottom: 5px; }
+
+        .upload-section { margin-top: 20px; }
+
+        .upload-area {
+            border: 2px dashed #d1d5db;
+            border-radius: 10px;
+            padding: 30px;
+            text-align: center;
+            cursor: pointer;
+            background: white;
+            margin: 20px 0;
+        }
+
+        .upload-area:hover { border-color: #667eea; }
+
+        .upload-icon {
+            font-size: 40px;
+            margin-bottom: 10px;
+            color: #667eea;
+        }
+
+        .file-list {
+            max-height: 150px;
+            overflow-y: auto;
+            margin-top: 10px;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 10px;
+            background: white;
+        }
+
+        .file-item {
+            padding: 8px;
+            border-bottom: 1px solid #f3f4f6;
+            font-size: 14px;
+        }
+
+        .progress-container { margin: 20px 0; display: none; }
+
+        .progress-bar {
+            width: 100%;
+            height: 30px;
+            background: #e0e0e0;
+            border-radius: 15px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea, #764ba2);
+            width: 0%;
+            transition: width 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .notepad-container {
+            margin-top: 30px;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid #e0e0e0;
+        }
+
+        .notepad-header {
+            background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);
+            color: white;
+            padding: 15px;
+        }
+
+        .notepad-header h3 { font-size: 16px; }
+
+        .notepad-textarea {
+            width: 100%;
+            height: 300px;
+            padding: 20px;
+            border: none;
+            font-family: 'Courier New', monospace;
+            font-size: 18px;
+            line-height: 1.6;
+            resize: vertical;
+            background: #fafafa;
+            letter-spacing: 1px;
+            caret-color: #667eea;
+        }
+
+        .notepad-textarea:focus {
+            outline: none;
+            background: white;
+        }
+
+        .notepad-footer {
+            background: #fffef0;
+            padding: 10px 15px;
+            font-size: 12px;
+            color: #666;
+            display: flex;
+            justify-content: space-between;
+            border-top: 1px solid #eaeaea;
+        }
+
+        .print-header {
+            display: none;
+            background: #f8f9fa;
+            padding: 15px;
+            border-bottom: 2px solid #43e97b;
+            text-align: center;
+        }
+
+        .print-header h2 {
+            margin: 0;
+            color: #2d3748;
+            font-size: 18px;
+        }
+
+        .action-buttons { margin-top: 30px; }
+
+        .upload-btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .upload-btn:hover { transform: translateY(-2px); }
+        .upload-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .acknowledgement-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .acknowledgement-box {
+            background: white;
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            max-width: 500px;
+            width: 90%;
+            animation: slideUp 0.4s ease;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+
+        .acknowledgement-icon { font-size: 60px; margin-bottom: 20px; }
+        .acknowledgement-title {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #333;
+        }
+        .acknowledgement-message {
+            font-size: 16px;
+            color: #666;
+            margin-bottom: 25px;
+            line-height: 1.5;
+            white-space: pre-line;
+        }
+        .acknowledgement-close {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .acknowledgement-close:hover {
+            background: #5a67d8;
+            transform: translateY(-2px);
+        }
+
+        .current-org-display {
+            background: #f0fdf4;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 14px;
+            color: #166534;
+            border: 1px solid #bbf7d0;
+            margin-bottom: 15px;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @media (max-width: 768px) {
+            .class-options { grid-template-columns: repeat(2, 1fr); }
+            .folder-options { grid-template-columns: 1fr; }
+            .date-container { flex-direction: column; align-items: flex-start; }
+            .main-content { padding: 20px; }
+            .notepad-textarea { font-size: 16px; }
+            .token-container { flex-direction: column; align-items: stretch; }
+        }
+
+        @media print {
+            body { background: white; padding: 0; }
+            .container { box-shadow: none; max-width: 100%; }
+            .header, .date-section, .token-section, .class-options, .folder-options,
+            .upload-area, .action-buttons, .notepad-header, .notepad-footer,
+            .upload-btn, .file-list, .progress-container, .current-org-display {
+                display: none !important;
+            }
+            .print-header { display: block !important; }
+            .notepad-container { border: none; margin-top: 0; }
+            .notepad-textarea {
+                border: none;
+                height: auto;
+                font-size: 12px;
+                background: white;
+                padding: 20px;
+                font-family: 'Courier New', monospace;
+                line-height: 1.8;
+            }
+            .main-content { padding: 0; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📚 LFJC Teacher Portal</h1>
+            <p>Upload Question Images, Typed Questions & Answer Key</p>
+        </div>
+
+        <div class="token-section">
+            <div class="token-container">
+                <label>🔑 Access Token:</label>
+                <input type="password" id="accessToken" class="token-input" placeholder="Enter your access token">
+                <button id="saveTokenBtn" class="token-save-btn">💾 Save Token</button>
+                <span id="tokenStatus" class="token-status"></span>
+            </div>
+        </div>
+
+        <div class="date-section">
+            <div class="date-container">
+                <div class="date-picker">
+                    <label>📅 Select Date:</label>
+                    <input type="date" id="selectedDate">
+                </div>
+            </div>
+            <div class="date-note">
+                ⓘ Date shows as DD/MM/YY in header and filename
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="current-org-display" id="currentOrgDisplay">
+                📁 Uploading to: <strong>lfjc1d</strong> (Class 1D)
+            </div>
+
+            <div class="form-group">
+                <label>Select Class</label>
+                <div class="class-options">
+                    <div class="class-btn active" data-class="1D">Class 1D</div>
+                    <div class="class-btn" data-class="1M">Class 1M</div>
+                    <div class="class-btn" data-class="1N">Class 1N</div>
+                    <div class="class-btn" data-class="1E">Class 1E</div>
+                    <div class="class-btn" data-class="2D">Class 2D</div>
+                    <div class="class-btn" data-class="2M">Class 2M</div>
+                    <div class="class-btn" data-class="2N">Class 2N</div>
+                    <div class="class-btn" data-class="2E">Class 2E</div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Select Upload Type</label>
+                <div class="folder-options">
+                    <div class="folder-btn questions active" data-folder="questions">
+                        <h4>📝 Question Images</h4>
+                        <p>Upload images (1.png, 2.png…)</p>
+                    </div>
+                    <div class="folder-btn typed" data-folder="typed">
+                        <h4>⌨️ Typed Questions</h4>
+                        <p>Type and upload questions.txt</p>
+                    </div>
+                    <div class="folder-btn answers" data-folder="answers">
+                        <h4>✅ Answer Key</h4>
+                        <p>Type and upload answer key</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- QUESTION IMAGES SECTION -->
+            <div class="upload-section" id="questionUploadSection">
+                <label id="folderLabel">Select Question Images</label>
+                <div class="upload-area" onclick="document.getElementById('fileInput').click()">
+                    <div class="upload-icon">📂</div>
+                    <h3>Click to Browse Files</h3>
+                    <p>or drag and drop files here</p>
+                </div>
+                <input type="file" id="fileInput" multiple accept=".jpg,.jpeg,.png,.gif,.webp,.bmp,image/*" style="display: none;">
+                <div class="file-list" id="fileList"></div>
+            </div>
+
+            <!-- PROGRESS -->
+            <div class="progress-container" id="progressContainer">
+                <div class="progress-bar">
+                    <div class="progress-fill" id="progressFill">0%</div>
+                </div>
+                <p id="progressText" style="text-align: center; margin-top: 10px; font-size: 12px;"></p>
+            </div>
+
+            <!-- ANSWER KEY NOTEPAD -->
+            <div class="notepad-container" id="notepadContainer" style="display: none;">
+                <div class="notepad-header">
+                    <h3>Answer Key - Class <span id="notepadClass">1D</span></h3>
+                </div>
+                <textarea class="notepad-textarea" id="notepadContent"
+                    placeholder="Type letters (A-D) or numbers - 5 per row auto-enter"></textarea>
+                <div class="notepad-footer">
+                    <div style="font-weight: 800; font-size: 20px; color: #000;">
+                        Total answers: <span id="answerCount">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TYPED QUESTIONS NOTEPAD -->
+            <div class="notepad-container" id="typedNotepadContainer" style="display: none;">
+                <div class="notepad-header" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
+                    <h3>Typed Questions — Class <span id="typedNotepadClass">1D</span></h3>
+                </div>
+                <textarea class="notepad-textarea" id="typedNotepadContent"
+                    placeholder="ID: 1
+Q: What is the SI unit of charge?
+A) Ampere
+B) Coulomb
+C) Volt
+D) Ohm
+
+ID: 2
+Q: The value of g is ___ m/s².
+A) R
+B) C
+C) I
+D) D
+"
+                    style="font-family: 'Courier New', monospace; font-size: 15px; height: 350px; letter-spacing: 0;"></textarea>
+                <div class="notepad-footer">
+                    <div style="font-weight: 800; font-size: 20px; color: #000;">
+                        Questions: <span id="typedQuestionCount">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="action-buttons">
+                <button class="upload-btn" id="uploadBtn" disabled>
+                    📤 Upload Files
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="acknowledgement-overlay" id="acknowledgementOverlay">
+        <div class="acknowledgement-box">
+            <div class="acknowledgement-icon" id="ackIcon">✅</div>
+            <div class="acknowledgement-title" id="ackTitle">Upload Successful!</div>
+            <div class="acknowledgement-message" id="ackMessage"></div>
+            <button class="acknowledgement-close" onclick="closeAcknowledgement()">Continue</button>
+        </div>
+    </div>
+
+    <script>
+        // ========== CONFIGURATION ==========
+        const CLASS_TO_ORG = {
+            "1D": "lfjc1d", "1M": "lfjc1m", "1N": "lfjc1n", "1E": "lfjc1e",
+            "2D": "lfjc2d", "2M": "lfjc2m", "2N": "lfjc2n", "2E": "lfjc2e"
+        };
+
+        const CLASS_REPO = {
+            "1D": "1D", "1M": "1M", "1N": "1N", "1E": "1E",
+            "2D": "2D", "2M": "2M", "2N": "2N", "2E": "2E"
+        };
+
+        const BACKUP_URL = 'https://script.google.com/macros/s/AKfycbxnhyek1f6dJRSVRn6aaGNV9fF2E20nwIkcXxc1uPhatwE1I4r5sD17tk7xHuTsWoQXcw/exec';
+        const BACKUP_FOLDER_ID = '1nCzzuK_QT19j5UcUAcYykMTyBWB_Ux9H';
+
+        // ========== STATE ==========
+        let selectedFiles = [];
+        let selectedClass = "1D";
+        let selectedFolder = "questions";
+        let accessToken = localStorage.getItem('access_token') || '';
+        let pendingCursorToNewRow = false;
+
+        // ========== DOM ==========
+        const tokenInput = document.getElementById('accessToken');
+        const saveTokenBtn = document.getElementById('saveTokenBtn');
+        const tokenStatus = document.getElementById('tokenStatus');
+
+        if (accessToken) {
+            tokenInput.value = accessToken;
+            tokenStatus.textContent = '✓ Token saved';
+            tokenStatus.style.color = '#10b981';
+        }
+
+        saveTokenBtn.addEventListener('click', () => {
+            const token = tokenInput.value.trim();
+            if (token.length > 10) {
+                localStorage.setItem('access_token', token);
+                accessToken = token;
+                tokenStatus.textContent = '✓ Token saved successfully!';
+                tokenStatus.style.color = '#10b981';
+                setTimeout(() => { tokenStatus.textContent = ''; }, 3000);
+                updateUploadButton();
+            } else {
+                tokenStatus.textContent = '❌ Invalid token';
+                tokenStatus.style.color = '#ef4444';
+                setTimeout(() => { tokenStatus.textContent = ''; }, 3000);
+            }
+        });
+
+        document.addEventListener('DOMContentLoaded', function() {
+            setupEventListeners();
+            initializeDatePicker();
+            updateUI();
+            updateUploadButton();
+            updateOrgDisplay();
+        });
+
+        function getOrgForClass(classValue) {
+            return CLASS_TO_ORG[classValue] || 'lfjc1d';
+        }
+
+        function updateOrgDisplay() {
+            const org = getOrgForClass(selectedClass);
+            document.getElementById('currentOrgDisplay').innerHTML =
+                `📁 Uploading to: <strong>${org}</strong> (Class ${selectedClass})`;
+        }
+
+        function initializeDatePicker() {
+            const dateInput = document.getElementById('selectedDate');
+            const today = new Date();
+            dateInput.value = formatDateForInput(today);
+            dateInput.addEventListener('change', updatePrintHeader);
+        }
+
+        function formatDateForInput(date) {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function formatDateForDisplay(dateStr) {
+            const [year, month, day] = dateStr.split('-');
+            return `${day}/${month}/${year.slice(-2)}`;
+        }
+
+        function updatePrintHeader() {
+            const notepadContainer = document.getElementById('notepadContainer');
+            const selectedDate = document.getElementById('selectedDate').value;
+            const shortDate = formatDateForDisplay(selectedDate);
+            const existingHeader = document.getElementById('printHeader');
+            if (existingHeader) existingHeader.remove();
+            const printHeader = document.createElement('div');
+            printHeader.id = 'printHeader';
+            printHeader.className = 'print-header';
+            printHeader.innerHTML = `<h2>LFJC ${selectedClass} - ${shortDate} KEY</h2>`;
+            notepadContainer.insertBefore(printHeader, notepadContainer.firstChild);
+        }
+
+        async function uploadToClassFolder(classFolder, filePath, base64Content) {
+            const token = accessToken;
+            if (!token) throw new Error('No access token');
+            const owner = getOrgForClass(selectedClass);
+
+            const checkRes = await fetch(`https://api.github.com/repos/${owner}/${classFolder}/contents/${filePath}`, {
+                headers: { 'Authorization': `token ${token}`, 'Accept': 'application/vnd.github.v3+json' }
+            });
+
+            let sha = null;
+            if (checkRes.ok) {
+                const data = await checkRes.json();
+                sha = data.sha;
+            }
+
+            const uploadRes = await fetch(`https://api.github.com/repos/${owner}/${classFolder}/contents/${filePath}`, {
+                method: 'PUT',
+                headers: { 'Authorization': `token ${token}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    message: `Upload ${filePath}`,
+                    content: base64Content,
+                    sha: sha,
+                    branch: 'main'
+                })
+            });
+
+            if (!uploadRes.ok) {
+                const error = await uploadRes.json();
+                throw new Error(`Upload error: ${error.message || uploadRes.status}`);
+            }
+            return true;
+        }
+
+        function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result.split(',')[1]);
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function setupEventListeners() {
+            // ---- CLASS BUTTONS ----
+            document.querySelectorAll('.class-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    document.querySelectorAll('.class-btn').forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    selectedClass = this.dataset.class;
+                    document.getElementById('notepadClass').textContent = selectedClass;
+                    document.getElementById('typedNotepadClass').textContent = selectedClass;
+                    updateOrgDisplay();
+                    updatePrintHeader();
+                    updateUI();
+                });
+            });
+
+            // ---- FOLDER BUTTONS ----
+            document.querySelectorAll('.folder-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    document.querySelectorAll('.folder-btn').forEach(b => b.classList.remove('active'));
+                    this.classList.add('active');
+                    selectedFolder = this.dataset.folder;
+                    updateUI();
+                    if (selectedFolder === 'answers') {
+                        document.getElementById('notepadContent').value = '';
+                        updateAnswerCount();
+                        updatePrintHeader();
+                    }
+                    if (selectedFolder === 'typed') {
+                        document.getElementById('typedNotepadContent').value = '';
+                        updateTypedQuestionCount();
+                    }
+                });
+            });
+
+            // ---- IMAGE VALIDATION ----
+            function isValidImage(file) {
+                return /^\d+\.(jpe?g|png|gif|webp|bmp)$/i.test(file.name);
+            }
+
+            document.getElementById('fileInput').addEventListener('change', function(e) {
+                const all = Array.from(e.target.files);
+                const bad = all.filter(f => !isValidImage(f));
+                selectedFiles = all.filter(isValidImage);
+                if (bad.length) {
+                    showAcknowledgement('EXTRACT ZIP FILE & UPLOAD',
+                        'Only numbered images allowed (1.png, 2.jpg, 3.png…).', false);
+                }
+                updateFileList();
+                updateUploadButton();
+            });
+
+            // ---- ANSWER KEY TEXTAREA ----
+            const textarea = document.getElementById('notepadContent');
+
+            textarea.addEventListener('keydown', function(e) {
+                if (e.keyCode === 13 || e.keyCode === 9) {
+                    const pos = textarea.selectionStart;
+                    const val = textarea.value;
+                    const lineStart = val.lastIndexOf('\n', pos - 1) + 1;
+                    const lineEnd = val.indexOf('\n', pos);
+                    const currentLine = val.substring(lineStart, lineEnd === -1 ? val.length : lineEnd);
+
+                    if (/^\d+(\.\d*)?$/.test(currentLine)) {
+                        e.preventDefault();
+                        const newVal = val.substring(0, pos) + '\n' + val.substring(pos);
+                        textarea.value = newVal;
+                        textarea.setSelectionRange(pos + 1, pos + 1);
+                        updateAnswerCount();
+                        updateUploadButton();
+                        return false;
+                    }
+                    e.preventDefault();
+                    return false;
+                }
+
+                if ([8, 16, 17, 18, 20, 27, 37, 38, 39, 40, 46].includes(e.keyCode)) {
+                    return true;
+                }
+
+                if (!/^[a-dA-D0-9.]$/.test(e.key) && e.key.length === 1) {
+                    e.preventDefault();
+                    return false;
+                }
+
+                const pos = textarea.selectionStart;
+                const val = textarea.value;
+                const lineStart = val.lastIndexOf('\n', pos - 1) + 1;
+                const lineEnd = val.indexOf('\n', pos);
+                const currentLine = val.substring(lineStart, lineEnd === -1 ? val.length : lineEnd);
+
+                if (/^[a-dA-D]$/.test(e.key)) {
+                    if (currentLine !== '' && !/^[ABCD]+$/.test(currentLine)) {
+                        e.preventDefault();
+                        return false;
+                    }
+                } else if (/^[0-9.]$/.test(e.key)) {
+                    if (currentLine !== '' && !/^[0-9.]+$/.test(currentLine)) {
+                        e.preventDefault();
+                        return false;
+                    }
+                }
+
+                if (e.key === '.') {
+                    if (!/[0-9]/.test(val[pos - 1])) { e.preventDefault(); return false; }
+                    let j = pos - 1;
+                    while (j >= 0 && /[0-9.]/.test(val[j])) {
+                        if (val[j] === '.') { e.preventDefault(); return false; }
+                        j--;
+                    }
+                }
+            });
+
+            textarea.addEventListener('paste', function(e) {
+                e.preventDefault();
+                const pastedRaw = (e.clipboardData || window.clipboardData).getData('text').toUpperCase();
+                const rawLines = pastedRaw.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
+
+                for (const ln of rawLines) {
+                    if (/^[ABCD]+$/.test(ln)) {
+                        if (ln.length !== 5) {
+                            showAcknowledgement('Invalid Row Length',
+                                'Letter rows must have exactly 5 letters.\nProblem line: "' + ln + '" (' + ln.length + ' letters).', false);
+                            return;
+                        }
+                    } else if (/^\d+(\.\d+)?$/.test(ln)) {
+                        // valid
+                    } else {
+                        showAcknowledgement('Paste Blocked',
+                            'Each line must be either:\n• 5 letters (A, B, C, D), or\n• a single number like 1, 15, 1.5\n\nProblem line: "' + ln + '"', false);
+                        return;
+                    }
+                }
+
+                const pasted = rawLines.join('\n');
+                const start = textarea.selectionStart;
+                const end = textarea.selectionEnd;
+                textarea.value = textarea.value.substring(0, start) + pasted + textarea.value.substring(end);
+                textarea.setSelectionRange(start + pasted.length, start + pasted.length);
+
+                pendingCursorToNewRow = true;
+                textarea.dispatchEvent(new Event('input', { bubbles: true }));
+            });
+
+            textarea.addEventListener('input', function(e) {
+                const cursorPos = textarea.selectionStart;
+                let value = textarea.value;
+                value = value.toUpperCase();
+                value = value.replace(/[^ABCD0-9.\n]/g, '');
+
+                const lines = value.split('\n');
+                let formattedLines = [];
+                for (let line of lines) {
+                    if (line.length === 0) { formattedLines.push(''); continue; }
+                    if (/^[ABCD0-9.]+$/.test(line)) {
+                        for (let i = 0; i < line.length; i += 5) {
+                            const chunk = line.substring(i, i + 5);
+                            if (chunk) formattedLines.push(chunk);
+                        }
+                    } else {
+                        formattedLines.push(line);
+                    }
+                }
+
+                const newValue = formattedLines.join('\n');
+                if (newValue !== value) textarea.value = newValue;
+                updateAnswerCount();
+                updateUploadButton();
+
+                if (pendingCursorToNewRow) {
+                    pendingCursorToNewRow = false;
+                    setTimeout(() => {
+                        let val = textarea.value;
+                        if (!val.endsWith('\n')) {
+                            textarea.value = val + '\n';
+                            val = textarea.value;
+                        }
+                        const pos = val.length;
+                        textarea.setSelectionRange(pos, pos);
+                        textarea.focus();
+                    }, 0);
+                } else {
+                    const oldBeforeCursor = value.substring(0, cursorPos);
+                    const newBeforeCursor = newValue.substring(0, Math.min(cursorPos, newValue.length));
+                    const delta = (newBeforeCursor.match(/\n/g) || []).length
+                                - (oldBeforeCursor.match(/\n/g) || []).length;
+                    const newCursorPos = Math.min(cursorPos + Math.max(0, delta), textarea.value.length);
+                    setTimeout(() => textarea.setSelectionRange(newCursorPos, newCursorPos), 0);
+                }
+            });
+
+            // ---- TYPED QUESTIONS TEXTAREA ----
+            const typedArea = document.getElementById('typedNotepadContent');
+            typedArea.addEventListener('input', function() {
+                updateTypedQuestionCount();
+                updateUploadButton();
+            });
+
+            // ---- DRAG & DROP ----
+            const dropArea = document.querySelector('.upload-area');
+            dropArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dropArea.style.borderColor = '#667eea';
+            });
+            dropArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropArea.style.borderColor = '#d1d5db';
+                const all = Array.from(e.dataTransfer.files);
+                const bad = all.filter(f => !isValidImage(f));
+                selectedFiles = all.filter(isValidImage);
+                if (bad.length) {
+                    showAcknowledgement('EXTRACT ZIP FILE & UPLOAD',
+                        'Only numbered images allowed (1.png, 2.jpg, 3.png…). Rejected:\n' + bad.map(f => f.name).join('\n'), false);
+                }
+                updateFileList();
+                updateUploadButton();
+            });
+        }
+
+        function updateUI() {
+            const notepadContainer = document.getElementById('notepadContainer');
+            const typedNotepadContainer = document.getElementById('typedNotepadContainer');
+            const questionSection = document.getElementById('questionUploadSection');
+            const uploadBtn = document.getElementById('uploadBtn');
+            const folderLabel = document.getElementById('folderLabel');
+
+            notepadContainer.style.display = 'none';
+            typedNotepadContainer.style.display = 'none';
+            questionSection.style.display = 'none';
+
+            if (selectedFolder === 'answers') {
+                notepadContainer.style.display = 'block';
+                uploadBtn.textContent = '📤 Upload Answer Key';
+                folderLabel.textContent = 'Type Answer Key Below (5 per row auto-enter)';
+                updatePrintHeader();
+            } else if (selectedFolder === 'typed') {
+                typedNotepadContainer.style.display = 'block';
+                uploadBtn.textContent = '📤 Upload Typed Questions';
+                folderLabel.textContent = 'Type Questions Below';
+            } else {
+                questionSection.style.display = 'block';
+                uploadBtn.textContent = '📤 Upload Question Images';
+                folderLabel.textContent = 'Select Question Images';
+            }
+            updateUploadButton();
+        }
+
+        function updateFileList() {
+            const fileList = document.getElementById('fileList');
+            if (selectedFiles.length > 0) {
+                fileList.innerHTML = selectedFiles.map(file =>
+                    `<div class="file-item">📄 ${file.name} (${formatSize(file.size)})</div>`
+                ).join('');
+            } else {
+                fileList.innerHTML = '';
+            }
+        }
+
+        function updateUploadButton() {
+            const uploadBtn = document.getElementById('uploadBtn');
+            const hasToken = accessToken && accessToken.length > 10;
+            if (!hasToken) { uploadBtn.disabled = true; return; }
+
+            if (selectedFolder === 'questions') {
+                uploadBtn.disabled = selectedFiles.length === 0;
+            } else if (selectedFolder === 'typed') {
+                uploadBtn.disabled =
+                    document.getElementById('typedNotepadContent').value.trim().length === 0;
+            } else {
+                uploadBtn.disabled =
+                    document.getElementById('notepadContent').value.trim().length === 0;
+            }
+        }
+
+        function updateAnswerCount() {
+            const content = document.getElementById('notepadContent').value;
+            const letters = content.match(/[ABCD]/g) || [];
+            const numberSequences = content.match(/[0-9]+/g) || [];
+            document.getElementById('answerCount').textContent = letters.length + numberSequences.length;
+        }
+
+        function updateTypedQuestionCount() {
+            const text = document.getElementById('typedNotepadContent').value;
+            const blocks = text.trim().split(/\n\s*\n/).filter(b => b.trim());
+            document.getElementById('typedQuestionCount').textContent = blocks.length;
+        }
+
+        function validateQuestionsTxt(text) {
+            const errors = [];
+            const blocks = text.trim().split(/\n\s*\n/);
+            const seenIds = new Set();
+
+            blocks.forEach((block, idx) => {
+                const n = idx + 1;
+                const lines = block.split('\n').map(l => l.trim()).filter(Boolean);
+                if (!lines.length) return;
+
+                let id = null, q = '', aCount = 0;
+                for (const line of lines) {
+                    let m;
+                    if ((m = line.match(/^ID\s*:\s*(\d+)/i))) {
+                        const parsed = parseInt(m[1]);
+                        if (seenIds.has(parsed)) errors.push(`Block ${n}: duplicate ID ${m[1]}`);
+                        seenIds.add(parsed);
+                        id = m[1];
+                    } else if ((m = line.match(/^Q\s*:\s*(.*)/i))) {
+                        q = m[1].trim();
+                    } else if (/^[A-D]\s*[\).]/i.test(line)) {
+                        aCount++;
+                    } else {
+                        errors.push(`Block ${n}: invalid line "${line}"`);
+                    }
+                }
+                if (id === null) errors.push(`Block ${n}: missing ID`);
+                if (!q) errors.push(`Block ${n}: missing Q:`);
+                if (aCount !== 4) errors.push(`Block ${n}: has ${aCount} options, expected 4`);
+            });
+
+            return errors;
+        }
+
+        function showAcknowledgement(title, message, isSuccess) {
+            const overlay = document.getElementById('acknowledgementOverlay');
+            const icon = document.getElementById('ackIcon');
+            const ackTitle = document.getElementById('ackTitle');
+            const ackMessage = document.getElementById('ackMessage');
+            icon.textContent = isSuccess ? '✅' : '❌ ERROR ❌';
+            ackTitle.textContent = title;
+            ackMessage.textContent = message;
+            overlay.style.display = 'flex';
+            setTimeout(() => closeAcknowledgement(), 6000);
+        }
+
+        function closeAcknowledgement() {
+            document.getElementById('acknowledgementOverlay').style.display = 'none';
+        }
+
+        function formatSize(bytes) {
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+            return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+        }
+
+        async function startUpload() {
+            const uploadBtn = document.getElementById('uploadBtn');
+            const progressContainer = document.getElementById('progressContainer');
+            const progressFill = document.getElementById('progressFill');
+            const progressText = document.getElementById('progressText');
+
+            if (!accessToken || accessToken.length < 10) {
+                showAcknowledgement('No Token', 'Please save your access token first.', false);
+                return;
+            }
+
+            const classFolder = CLASS_REPO[selectedClass];
+            if (!classFolder) {
+                showAcknowledgement('Error', `No class folder for ${selectedClass}`, false);
+                return;
+            }
+
+            const owner = getOrgForClass(selectedClass);
+            console.log(`Uploading to: ${owner}/${classFolder}`);
+
+            uploadBtn.disabled = true;
+            uploadBtn.textContent = '⏳ Uploading...';
+            progressContainer.style.display = 'block';
+
+            try {
+                if (selectedFolder === 'questions') {
+                    await uploadQuestions(progressFill, progressText, classFolder);
+                } else if (selectedFolder === 'typed') {
+                    await uploadTypedQuestions(progressFill, progressText, classFolder);
+                } else {
+                    await uploadAnswerKey(progressFill, progressText, classFolder);
+                }
+            } catch (error) {
+                showAcknowledgement('Upload Failed', error.message, false);
+            } finally {
+                progressContainer.style.display = 'none';
+                uploadBtn.disabled = false;
+                updateUI();
+            }
+        }
+
+        async function uploadQuestions(progressFill, progressText, classFolder) {
+            if (selectedFiles.length === 0) throw new Error('No files selected');
+
+            let success = 0;
+            for (let i = 0; i < selectedFiles.length; i++) {
+                const file = selectedFiles[i];
+                const percent = Math.round((i / selectedFiles.length) * 100);
+                progressFill.style.width = `${percent}%`;
+                progressFill.textContent = `${percent}%`;
+                progressText.textContent = `Uploading ${file.name}... (${i + 1}/${selectedFiles.length})`;
+
+                const base64Content = await fileToBase64(file);
+                const filePath = `questions/${file.name}`;
+                await uploadToClassFolder(classFolder, filePath, base64Content);
+                success++;
+            }
+
+            progressFill.style.width = '100%';
+            const owner = getOrgForClass(selectedClass);
+            showAcknowledgement('Upload Successful!',
+                `✅ ${success} files uploaded to ${owner}/${classFolder}/questions/\n📁 Files keep original names\n🔄 Exam will update in 1-2 minutes`, true);
+            selectedFiles = [];
+            document.getElementById('fileInput').value = '';
+            updateFileList();
+            updateUploadButton();
+        }
+
+        async function uploadTypedQuestions(progressFill, progressText, classFolder) {
+            const textarea = document.getElementById('typedNotepadContent');
+            const content = textarea.value.trim();
+            if (content.length === 0) throw new Error('Questions textarea is empty');
+
+            const errs = validateQuestionsTxt(content);
+            if (errs.length) {
+                throw new Error('Format errors in questions.txt:\n\n' + errs.join('\n'));
+            }
+
+            const blocks = content.split(/\n\s*\n/).filter(b => b.trim());
+
+            progressFill.style.width = '40%';
+            progressFill.textContent = '40%';
+            progressText.textContent = 'Validating…';
+
+            progressFill.style.width = '70%';
+            progressFill.textContent = '70%';
+            progressText.textContent = 'Uploading questions.txt…';
+
+            const base64Content = btoa(unescape(encodeURIComponent(content)));
+            await uploadToClassFolder(classFolder, 'questions.txt', base64Content);
+
+            progressFill.style.width = '100%';
+            progressFill.textContent = '100%';
+
+            const owner = getOrgForClass(selectedClass);
+            showAcknowledgement('Questions Uploaded!',
+                `✅ ${blocks.length} typed questions uploaded to\n${owner}/${classFolder}/questions.txt\n\n🔄 Exam will update in 1-2 minutes`, true);
+
+            textarea.value = '';
+            updateTypedQuestionCount();
+            updateUploadButton();
+        }
+
+        async function uploadAnswerKey(progressFill, progressText, classFolder) {
+            const textarea = document.getElementById('notepadContent');
+            let content = textarea.value.trim();
+            const selectedDate = document.getElementById('selectedDate').value;
+            const section = selectedClass;
+
+            if (content.length === 0) throw new Error('Answer key is empty');
+
+            progressFill.style.width = '30%';
+            progressFill.textContent = '30%';
+            progressText.textContent = 'Processing answer key...';
+
+            const lines = content.split('\n').filter(line => line.trim() !== '');
+            const tokens = [];
+
+            for (let line of lines) {
+                let i = 0;
+                while (i < line.length) {
+                    if (line[i].match(/[ABCD]/)) {
+                        tokens.push(line[i]);
+                        i++;
+                    } else if (line[i].match(/[0-9]/)) {
+                        let num = '';
+                        while (i < line.length && line[i].match(/[0-9.]/)) {
+                            num += line[i];
+                            i++;
+                        }
+                        tokens.push(num);
+                    } else {
+                        i++;
+                    }
+                }
+            }
+
+            const [year, month, day] = selectedDate.split('-');
+            const shortDate = `${day}/${month}/${year.slice(-2)}`;
+            const filenameDate = `${day}-${month}-${year.slice(-2)}`;
+
+            let pdfContent = `LFJC ${section} - ${shortDate} KEY\n`;
+            pdfContent += `${'─'.repeat(65)}\n\n`;
+
+            const PER_LINE = 10;
+            let line = '';
+            for (let i = 0; i < tokens.length; i++) {
+                const num = String(i + 1).padStart(3, ' ');
+                const cell = `${num})${tokens[i]}`;
+                line += cell + '  ';
+                if ((i + 1) % PER_LINE === 0) {
+                    pdfContent += line.trimEnd() + '\n';
+                    line = '';
+                }
+            }
+            if (line) pdfContent += line.trimEnd() + '\n';
+            pdfContent += `\n${'─'.repeat(65)}`;
+            pdfContent += `\nTotal Questions: ${tokens.length}`;
+
+            const base64Content = btoa(unescape(encodeURIComponent(content)));
+
+            progressFill.style.width = '70%';
+            progressFill.textContent = '70%';
+            progressText.textContent = 'Uploading to class folder...';
+
+            const filePath = `answer-key.txt`;
+            await uploadToClassFolder(classFolder, filePath, base64Content);
+
+            progressFill.style.width = '90%';
+            progressFill.textContent = '90%';
+            progressText.textContent = 'Sending backup...';
+
+            try {
+                const res = await fetch(BACKUP_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({
+                        section: selectedClass,
+                        filenameDate: filenameDate,
+                        content: pdfContent,
+                        folderId: BACKUP_FOLDER_ID
+                    }),
+                    redirect: 'follow'
+                });
+                console.log('✅ PDF saved to Drive:', await res.text());
+            } catch (e) {
+                console.log('Backup failed:', e);
+            }
+
+            progressFill.style.width = '100%';
+            progressFill.textContent = '100%';
+
+            const owner = getOrgForClass(selectedClass);
+            showAcknowledgement('Answer Key Uploaded!',
+                `✅ ${selectedClass} | ${shortDate}\n📊 ${tokens.length} answers\n📁 ${owner}/${classFolder}/answer-key\n\n📤 Backup sent`, true);
+
+            textarea.value = '';
+            updateAnswerCount();
+            updateUploadButton();
+        }
+
+        document.getElementById('uploadBtn').onclick = startUpload;
+    </script>
+</body>
+</html>
