@@ -614,48 +614,48 @@ D) D</div>
         }
 
         // ========== VALIDATION (Q1:, Q2: format) ==========
-        function validateQuestionsTxt(text) {
-            const errors = [];
-            const blocks = text.trim().split(/\n\s*\n/);
-            const seenIds = new Set();
+       function validateQuestionsTxt(text) {
+    const errors = [];
+    const blocks = text.trim().split(/\n\s*\n/);
+    const seenIds = new Set();
 
-            blocks.forEach((block, idx) => {
-                const n = idx + 1;
-                const lines = block.split('\n').map(l => l.trim()).filter(Boolean);
-                if (!lines.length) return;
+    blocks.forEach((block, idx) => {
+        const n = idx + 1;
+        const lines = block.split('\n').map(l => l.trim()).filter(Boolean);
+        if (!lines.length) return;
 
-                let id = null, q = '', aCount = 0;
+        let id = null, q = '', aCount = 0;
 
-                for (const line of lines) {
-                    let m;
-                    // Question line: Q1: text   (also Q1) text / Q1. text)
-                    if ((m = line.match(/^Q\s*(\d+)\s*[:.\)]\s*(.*)$/i))) {
-                        const parsed = parseInt(m[1]);
-                        if (seenIds.has(parsed)) errors.push(`Block ${n}: duplicate Q${m[1]}`);
-                        seenIds.add(parsed);
-                        id = m[1];
-                        q = (m[2] || '').trim();
-                        if (!q) errors.push(`Block ${n}: Q${m[1]} has no text after the colon`);
-                    }
-                    // Option line: A) text / A. text / A)text
-                    else if (/^[A-D]\s*[\).]\s*/i.test(line)) {
-                        aCount++;
-                    }
-                    // Legacy: ID: lines ignored (harmless)
-                    else if (/^ID\s*:/i.test(line)) {
-                        // ignore
-                    }
-                    else {
-                        errors.push(`Block ${n}: unrecognised line "${line}"`);
-                    }
-                }
-
-                if (id === null) errors.push(`Block ${n}: missing Q1:, Q2:, etc.`);
-                if (aCount !== 4) errors.push(`Block ${n}: has ${aCount} options, expected 4`);
-            });
-
-            return errors;
+        for (const line of lines) {
+            let m;
+            if ((m = line.match(/^Q\s*(\d+)\s*[:.\)]\s*(.*)$/i))) {
+                const parsed = parseInt(m[1]);
+                if (seenIds.has(parsed)) errors.push(`Block ${n}: duplicate Q${m[1]}`);
+                seenIds.add(parsed);
+                id = m[1];
+                q = (m[2] || '').trim();
+                if (!q) errors.push(`Block ${n}: Q${m[1]} has no text after the colon`);
+            }
+            else if (/^[A-D]\s*[\).]\s*/i.test(line)) {
+                aCount++;
+            }
+            else if (/^ID\s*:/i.test(line)) {
+                // legacy, ignore
+            }
+            else {
+                errors.push(`Block ${n}: unrecognised line "${line}"`);
+            }
         }
+
+        if (id === null) errors.push(`Block ${n}: missing Q1:, Q2:, etc.`);
+        // MCQ needs exactly 4 options; numerical must have 0
+        if (aCount !== 0 && aCount !== 4) {
+            errors.push(`Block ${n} (Q${id}): has ${aCount} options — must be either 0 (numerical) or 4 (MCQ)`);
+        }
+    });
+
+    return errors;
+}
 
         // ========== ACK ==========
         function showAcknowledgement(title, message, isSuccess) {
