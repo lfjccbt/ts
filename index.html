@@ -90,14 +90,6 @@
             .main-content { padding: 0; }
         }
     </style>
-    <!-- MathJax for previewing LaTeX in the portal -->
-    <script>
-        window.MathJax = {
-            tex: { inlineMath: [['\\(', '\\)'], ['$', '$']] },
-            startup: { typeset: false }
-        };
-    </script>
-    <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
 </head>
 <body>
     <div class="container">
@@ -193,29 +185,19 @@
                 </div>
             </div>
 
-            <!-- TYPED QUESTIONS — new paste workflow -->
+            <!-- TYPED QUESTIONS — plain paste, no LaTeX required -->
             <div class="notepad-container" id="typedNotepadContainer" style="display: none;">
                 <div class="notepad-header" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
                     <h3>Typed Questions — Class <span id="typedNotepadClass">1D</span></h3>
                 </div>
-                <div class="format-hint">Paste an equation copied from Google below, check the preview, then click "Add Question". Repeat for each question. If the preview looks wrong, use the Question Images tab instead.</div>
+                <div class="format-hint">Paste or type your questions below. Use blank lines between questions. LaTeX like \(\frac{a}{b}\) is allowed and will be rendered if the exam app has MathJax.</div>
 
                 <div style="padding:15px;">
-                    <div id="typedPaste" contenteditable="true"
-                         style="min-height:90px; padding:15px; border:2px dashed #cbd5e0;
-                                border-radius:8px; background:#fff; font-size:16px; outline:none;">
-                        Paste equation here…
-                    </div>
-                    <button id="typedAddBtn" style="margin-top:10px; padding:10px 20px;
-                            background:#667eea; color:#fff; border:none; border-radius:6px;
-                            font-weight:600; cursor:pointer;">
-                        ➕ Add Question
-                    </button>
-
-                    <div id="typedPreviewList" style="margin-top:15px; display:flex; flex-direction:column; gap:8px;"></div>
-
-                    <!-- Hidden field that actually gets uploaded -->
-                    <textarea id="typedNotepadContent" style="display:none;"></textarea>
+                    <textarea id="typedNotepadContent"
+                              placeholder="Paste or type questions here…"
+                              style="width:100%; height:300px; padding:15px; border:2px solid #cbd5e0;
+                                     border-radius:8px; font-size:15px; font-family:'Courier New',monospace;
+                                     line-height:1.6; resize:vertical;"></textarea>
                 </div>
 
                 <div class="notepad-footer">
@@ -258,7 +240,6 @@
         let selectedFolder = "questions";
         let accessToken = localStorage.getItem('access_token') || '';
         let pendingCursorToNewRow = false;
-        let typedQuestions = []; // { latex: string }
 
         // ========== TOKEN ==========
         const tokenInput = document.getElementById('accessToken');
@@ -381,63 +362,6 @@
             });
         }
 
-        // ========== MATHML → LATEX ==========
-        function mathmlToLatex(node) {
-            const walk = (n) => {
-                if (n.nodeType === 3) return n.textContent;
-                if (n.nodeType !== 1) return '';
-                const tag = (n.tagName || '').toLowerCase();
-                const kids = Array.from(n.childNodes).map(walk).join('');
-                switch (tag) {
-                    case 'math':
-                    case 'mrow':
-                    case 'mstyle':
-                    case 'mphantom':
-                        return kids;
-                    case 'mfrac': {
-                        const parts = Array.from(n.children).map(walk);
-                        if (parts.length >= 2) return `\\frac{${parts[0]}}{${parts[1]}}`;
-                        return kids;
-                    }
-                    case 'msup': {
-                        const parts = Array.from(n.children).map(walk);
-                        if (parts.length >= 2) return `{${parts[0]}}^{${parts[1]}}`;
-                        return kids;
-                    }
-                    case 'msub': {
-                        const parts = Array.from(n.children).map(walk);
-                        if (parts.length >= 2) return `{${parts[0]}}_{${parts[1]}}`;
-                        return kids;
-                    }
-                    case 'msubsup': {
-                        const parts = Array.from(n.children).map(walk);
-                        if (parts.length >= 3) return `{${parts[0]}}_{${parts[1]}}^{${parts[2]}}`;
-                        return kids;
-                    }
-                    case 'msqrt':
-                        return `\\sqrt{${kids}}`;
-                    case 'mroot': {
-                        const parts = Array.from(n.children).map(walk);
-                        if (parts.length >= 2) return `\\sqrt[${parts[1]}]{${parts[0]}}`;
-                        return kids;
-                    }
-                    case 'mover':
-                    case 'munder':
-                    case 'munderover':
-                        return kids;
-                    case 'mi':
-                    case 'mn':
-                    case 'mo':
-                    case 'mtext':
-                    case 'ms':
-                        return kids;
-                    default:
-                        return kids;
-                }
-            };
-            return walk(node);
-        }
-
         // ========== EVENT LISTENERS ==========
         function setupEventListeners() {
             // CLASS
@@ -467,7 +391,6 @@
                         updatePrintHeader();
                     }
                     if (selectedFolder === 'typed') {
-                        // keep existing typedQuestions list
                         updateTypedQuestionCount();
                     }
                 });
@@ -601,108 +524,21 @@
                 }
             });
 
-            // TYPED QUESTIONS — paste + preview workflow
-            const pasteBox = document.getElementById('typedPaste');
-            const previewList = document.getElementById('typedPreviewList');
-            const hiddenArea = document.getElementById('typedNotepadContent');
+            // TYPED QUESTIONS — plain textarea
+            const typedArea = document.getElementById('typedNotepadContent');
 
-            pasteBox.addEventListener('paste', function(e) {
-                e.preventDefault();
-                const html = (e.clipboardData || window.clipboardData).getData('text/html');
-                const text = (e.clipboardData || window.clipboardData).getData('text/plain');
-
-                let latex = '';
-                if (html && /<math/i.test(html)) {
-                    const doc = new DOMParser().parseFromString(html, 'text/html');
-                    const maths = doc.querySelectorAll('math');
-                    latex = Array.from(maths).map(m => mathmlToLatex(m)).join(' ');
-                } else if (/\\frac|\\sqrt|\\\(|\\\[/.test(text)) {
-                    latex = text;
-                } else {
-                    latex = text;
-                }
-
-                pasteBox.textContent = latex;
-                renderPastePreview(latex);
+            typedArea.addEventListener('input', function() {
+                updateTypedQuestionCount();
+                updateUploadButton();
             });
 
-            function renderPastePreview(latex) {
-                // Show a live preview (rendered) above the list
-                let live = document.getElementById('pasteLivePreview');
-                if (!live) {
-                    live = document.createElement('div');
-                    live.id = 'pasteLivePreview';
-                    live.style.cssText = 'margin-top:10px; padding:12px; border:1px solid #e5e7eb; border-radius:6px; background:#f0f9ff;';
-                    previewList.parentNode.insertBefore(live, previewList);
-                }
-                live.innerHTML = '';
-                const span = document.createElement('span');
-                span.textContent = `\\( ${latex} \\)`;
-                live.appendChild(span);
-                if (window.MathJax && MathJax.typesetPromise) {
-                    MathJax.typesetPromise([live]).catch(()=>{});
-                }
-            }
-
-            document.getElementById('typedAddBtn').onclick = function() {
-                const latex = pasteBox.textContent.trim();
-                if (!latex) return;
-                typedQuestions.push({ latex });
-                rebuildHiddenArea();
-                renderQuestionList();
-                pasteBox.textContent = '';
-                const live = document.getElementById('pasteLivePreview');
-                if (live) live.innerHTML = '';
-                updateTypedQuestionCount();
-                updateUploadButton();
-            };
-
             document.getElementById('typedClearBtn').onclick = function() {
-                if (!typedQuestions.length) return;
+                if (!typedArea.value.trim()) return;
                 if (!confirm('Clear all typed questions?')) return;
-                typedQuestions = [];
-                rebuildHiddenArea();
-                renderQuestionList();
+                typedArea.value = '';
                 updateTypedQuestionCount();
                 updateUploadButton();
             };
-
-            function rebuildHiddenArea() {
-                hiddenArea.value = typedQuestions
-                    .map((q, i) => `Q${i + 1}: \\( ${q.latex} \\)`)
-                    .join('\n\n');
-            }
-
-            function renderQuestionList() {
-                previewList.innerHTML = '';
-                typedQuestions.forEach((q, i) => {
-                    const row = document.createElement('div');
-                    row.style.cssText = 'display:flex; align-items:center; gap:10px; padding:10px; border:1px solid #e5e7eb; border-radius:6px; background:#fff;';
-                    const label = document.createElement('div');
-                    label.style.cssText = 'font-weight:600; color:#374151; min-width:40px;';
-                    label.textContent = `Q${i + 1}:`;
-                    const eq = document.createElement('div');
-                    eq.style.cssText = 'flex:1; font-size:16px;';
-                    eq.textContent = `\\( ${q.latex} \\)`;
-                    const del = document.createElement('button');
-                    del.textContent = '✕';
-                    del.style.cssText = 'background:#ef4444; color:#fff; border:none; border-radius:4px; padding:4px 10px; cursor:pointer;';
-                    del.onclick = function() {
-                        typedQuestions.splice(i, 1);
-                        rebuildHiddenArea();
-                        renderQuestionList();
-                        updateTypedQuestionCount();
-                        updateUploadButton();
-                    };
-                    row.appendChild(label);
-                    row.appendChild(eq);
-                    row.appendChild(del);
-                    previewList.appendChild(row);
-                });
-                if (window.MathJax && MathJax.typesetPromise) {
-                    MathJax.typesetPromise([previewList]).catch(()=>{});
-                }
-            }
 
             // DRAG & DROP
             const dropArea = document.querySelector('.upload-area');
@@ -763,7 +599,7 @@
             if (selectedFolder === 'questions') {
                 uploadBtn.disabled = selectedFiles.length === 0;
             } else if (selectedFolder === 'typed') {
-                uploadBtn.disabled = typedQuestions.length === 0;
+                uploadBtn.disabled = document.getElementById('typedNotepadContent').value.trim().length === 0;
             } else {
                 uploadBtn.disabled = document.getElementById('notepadContent').value.trim().length === 0;
             }
@@ -777,54 +613,9 @@
         }
 
         function updateTypedQuestionCount() {
-            document.getElementById('typedQuestionCount').textContent = typedQuestions.length;
-        }
-
-        // ========== VALIDATION (Q1:, Q2: format) ==========
-        function validateQuestionsTxt(text) {
-            const errors = [];
-            const blocks = text.trim().split(/\n\s*\n/);
-            const seenIds = new Set();
-
-            blocks.forEach((block, idx) => {
-                const n = idx + 1;
-                const lines = block.split('\n').map(l => l.trim()).filter(Boolean);
-                if (!lines.length) return;
-
-                let id = null, aCount = 0, inQuestion = false;
-
-                for (const line of lines) {
-                    let m;
-                    if ((m = line.match(/^Q\s*(\d+)\s*[:.\)]\s*(.*)$/i))) {
-                        const parsed = parseInt(m[1]);
-                        if (seenIds.has(parsed)) errors.push(`Block ${n}: duplicate Q${m[1]}`);
-                        seenIds.add(parsed);
-                        id = m[1];
-                        inQuestion = true;
-                        if (!m[2].trim()) errors.push(`Block ${n}: Q${m[1]} has no text after the colon`);
-                    }
-                    else if (/^[A-D]\s*[\).]\s*/i.test(line)) {
-                        aCount++;
-                        inQuestion = false;
-                    }
-                    else if (/^ID\s*:/i.test(line)) {
-                        // legacy, ignore
-                    }
-                    else if (inQuestion) {
-                        continue; // allow multi-line / LaTeX continuation
-                    }
-                    else {
-                        errors.push(`Block ${n}: unrecognised line "${line}"`);
-                    }
-                }
-
-                if (id === null) errors.push(`Block ${n}: missing Q1:, Q2:, etc.`);
-                if (aCount !== 0 && aCount !== 4) {
-                    errors.push(`Block ${n} (Q${id}): has ${aCount} options — must be either 0 (numerical) or 4 (MCQ)`);
-                }
-            });
-
-            return errors;
+            const text = document.getElementById('typedNotepadContent').value.trim();
+            const blocks = text ? text.split(/\n\s*\n/).filter(b => b.trim()) : [];
+            document.getElementById('typedQuestionCount').textContent = blocks.length;
         }
 
         // ========== ACK ==========
@@ -919,18 +710,8 @@
             const content = document.getElementById('typedNotepadContent').value.trim();
             if (content.length === 0) throw new Error('No typed questions to upload');
 
-            progressText.textContent = 'Validating…';
-            progressFill.style.width = '30%';
-            progressFill.textContent = '30%';
-
-            const errs = validateQuestionsTxt(content);
-            if (errs.length) {
-                throw new Error('Format errors in questions.txt:\n\n' + errs.join('\n'));
-            }
-            const blocks = content.split(/\n\s*\n/).filter(b => b.trim());
-
-            progressFill.style.width = '70%';
-            progressFill.textContent = '70%';
+            progressFill.style.width = '50%';
+            progressFill.textContent = '50%';
             progressText.textContent = 'Uploading questions.txt…';
 
             const base64Content = btoa(unescape(encodeURIComponent(content)));
@@ -941,14 +722,9 @@
 
             const owner = getOrgForClass(selectedClass);
             showAcknowledgement('Questions Uploaded!',
-                `✅ ${blocks.length} typed questions uploaded to\n${owner}/${classFolder}/questions.txt\n\n🔄 Exam will update in 1-2 minutes\n\n⚠️ Exam app must have MathJax enabled to render equations.`, true);
+                `✅ Questions uploaded to\n${owner}/${classFolder}/questions.txt\n\n🔄 Exam will update in 1-2 minutes`, true);
 
-            typedQuestions = [];
             document.getElementById('typedNotepadContent').value = '';
-            const previewList = document.getElementById('typedPreviewList');
-            if (previewList) previewList.innerHTML = '';
-            const live = document.getElementById('pasteLivePreview');
-            if (live) live.innerHTML = '';
             updateTypedQuestionCount();
             updateUploadButton();
         }
