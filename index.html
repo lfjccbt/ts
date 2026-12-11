@@ -61,9 +61,6 @@
         .upload-btn { width: 100%; padding: 15px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; transition: transform 0.2s; }
         .upload-btn:hover { transform: translateY(-2px); }
         .upload-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
-        .pdf-btn { width: 100%; padding: 15px; background: linear-gradient(135deg, #1e40af, #3b82f6); color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; margin-bottom: 10px; transition: transform 0.2s; }
-        .pdf-btn:hover { transform: translateY(-2px); }
-        .pdf-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
         .acknowledgement-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.8); display: none; justify-content: center; align-items: center; z-index: 1000; animation: fadeIn 0.3s ease; }
         .acknowledgement-box { background: white; border-radius: 15px; padding: 40px; text-align: center; max-width: 500px; width: 90%; animation: slideUp 0.4s ease; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
         .acknowledgement-icon { font-size: 60px; margin-bottom: 20px; }
@@ -89,7 +86,7 @@
         @media print {
             body { background: white; padding: 0; }
             .container { box-shadow: none; max-width: 100%; }
-            .header, .date-section, .token-section, .class-options, .folder-options, .upload-area, .action-buttons, .notepad-header, .notepad-footer, .upload-btn, .pdf-btn, .file-list, .progress-container, .current-org-display, .format-hint { display: none !important; }
+            .header, .date-section, .token-section, .class-options, .folder-options, .upload-area, .action-buttons, .notepad-header, .notepad-footer, .upload-btn, .file-list, .progress-container, .current-org-display, .format-hint { display: none !important; }
             .print-header { display: block !important; }
             .notepad-container { border: none; margin-top: 0; }
             .notepad-textarea { border: none; height: auto; font-size: 12px; background: white; padding: 20px; font-family: 'Courier New', monospace; line-height: 1.8; }
@@ -172,7 +169,6 @@
                 </div>
             </div>
 
-            <!-- QUESTION IMAGES -->
             <div class="upload-section" id="questionUploadSection">
                 <label id="folderLabel">Select Question Images</label>
                 <div class="upload-area" onclick="document.getElementById('fileInput').click()">
@@ -184,7 +180,6 @@
                 <div class="file-list" id="fileList"></div>
             </div>
 
-            <!-- PROGRESS -->
             <div class="progress-container" id="progressContainer">
                 <div class="progress-bar">
                     <div class="progress-fill" id="progressFill">0%</div>
@@ -192,7 +187,6 @@
                 <p id="progressText" style="text-align: center; margin-top: 10px; font-size: 12px;"></p>
             </div>
 
-            <!-- ANSWER KEY -->
             <div class="notepad-container" id="notepadContainer" style="display: none;">
                 <div class="notepad-header">
                     <h3>Answer Key - Class <span id="notepadClass">1D</span></h3>
@@ -203,12 +197,11 @@
                 </div>
             </div>
 
-            <!-- TYPED QUESTIONS -->
             <div class="notepad-container" id="typedNotepadContainer" style="display: none;">
                 <div class="notepad-header" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
                     <h3>Typed Questions — Class <span id="typedNotepadClass">1D</span></h3>
                 </div>
-                <div class="format-hint">Type normally — Enter makes a new line. Use ƒx to insert math at the cursor. Use 🖼 to insert an image (auto-named). On Upload, the question paper PDF is generated automatically and saved to Drive (same as answer key).</div>
+                <div class="format-hint">Type normally — Enter makes a new line. Use ƒx to insert math at the cursor. Use 🖼 to insert an image (auto-named). On Upload, questions.txt goes to GitHub, and the question paper PDF is saved to Drive (background).</div>
 
                 <div style="padding:15px;">
                     <div id="typedRichNotepad"
@@ -233,7 +226,6 @@
                         <span style="font-size:12px; color:#666;">math keyboard · auto image upload</span>
                     </div>
 
-                    <!-- MATH KEYBOARD PANEL -->
                     <div id="fxPanel" style="display:none; margin-top:12px; padding:12px;
                             border:1px solid #e5e7eb; border-radius:8px; background:#f9fafb;">
                         <div style="margin-bottom:8px; font-size:13px; font-weight:600; color:#374151;">
@@ -852,38 +844,27 @@
             document.getElementById('typedQuestionCount').textContent = blocks.length;
         }
 
-        // ========== PDF BUILDER (returns base64) ==========
+        // ========== PDF BUILDER ==========
         async function buildQuestionPaperPDFBase64() {
             const content = serializeRichNotepad();
-            if (!content.trim()) throw new Error('Nothing to export — type some questions first.');
+            if (!content.trim()) throw new Error('Nothing to export');
 
             const page = document.createElement('div');
             page.style.cssText = `
                 position: fixed; left: -99999px; top: 0;
-                width: 794px;
-                min-height: 1123px;
-                padding: 60px;
-                background: #ffffff;
-                font-family: 'Times New Roman', serif;
-                color: #000;
-                box-sizing: border-box;
-                z-index: 1;
+                width: 794px; min-height: 1123px; padding: 60px;
+                background: #ffffff; font-family: 'Times New Roman', serif;
+                color: #000; box-sizing: border-box; z-index: 1;
             `;
 
             const wm = document.createElement('div');
             wm.textContent = 'LFJC';
             wm.style.cssText = `
-                position: absolute;
-                top: 50%; left: 50%;
+                position: absolute; top: 50%; left: 50%;
                 transform: translate(-50%, -50%) rotate(-45deg);
-                font-size: 220px;
-                font-weight: 900;
-                color: rgba(0, 0, 0, 0.06);
-                letter-spacing: 20px;
-                pointer-events: none;
-                z-index: 0;
-                white-space: nowrap;
-                user-select: none;
+                font-size: 220px; font-weight: 900;
+                color: rgba(0, 0, 0, 0.06); letter-spacing: 20px;
+                pointer-events: none; z-index: 0; white-space: nowrap; user-select: none;
             `;
             page.appendChild(wm);
 
@@ -921,7 +902,6 @@
 
             document.body.appendChild(page);
 
-            // Wait for images to fully load before rendering
             const imgs = Array.from(page.querySelectorAll('img'));
             await Promise.all(imgs.map(img => {
                 if (img.complete && img.naturalWidth > 0) return Promise.resolve();
@@ -938,12 +918,8 @@
             let pdfBase64 = null;
             try {
                 const canvas = await html2canvas(page, {
-                    scale: 2,
-                    useCORS: true,
-                    allowTaint: false,
-                    backgroundColor: '#ffffff',
-                    logging: false,
-                    imageTimeout: 15000
+                    scale: 2, useCORS: true, allowTaint: false,
+                    backgroundColor: '#ffffff', logging: false, imageTimeout: 15000
                 });
                 const imgData = canvas.toDataURL('image/jpeg', 0.92);
 
@@ -1071,70 +1047,58 @@
             updateUploadButton();
         }
 
+        // ===== TYPED QUESTIONS: upload questions.txt FIRST, then PDF to Drive in background =====
         async function uploadTypedQuestions(progressFill, progressText, classFolder) {
             let content = serializeRichNotepad();
             if (content.length === 0) throw new Error('No typed questions to upload');
 
             content = content.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
 
-            // 1) Write questions.txt to GitHub
-            progressFill.style.width = '30%';
-            progressFill.textContent = '30%';
+            // ---- 1) CRITICAL: write questions.txt to GitHub ----
+            progressFill.style.width = '50%';
+            progressFill.textContent = '50%';
             progressText.textContent = 'Uploading questions.txt…';
 
             const base64Content = await textToBase64(content);
             await uploadToClassFolder(classFolder, 'questions.txt', base64Content);
-
-            // 2) Build question paper PDF
-            progressFill.style.width = '55%';
-            progressFill.textContent = '55%';
-            progressText.textContent = 'Building question paper PDF…';
-
-            const pdfBase64 = await buildQuestionPaperPDFBase64();
-
-            // 3) Send PDF to Drive (same backup endpoint the answer key uses)
-            progressFill.style.width = '80%';
-            progressFill.textContent = '80%';
-            progressText.textContent = 'Saving question paper PDF to Drive…';
-
-            const selectedDate = document.getElementById('selectedDate').value;
-            const [year, month, day] = selectedDate.split('-');
-            const filenameDate = `${day}-${month}-${year.slice(-2)}`;
-            const shortDate = `${day}/${month}/${year.slice(-2)}`;
-
-            let driveOk = false;
-            try {
-                const res = await fetch(BACKUP_URL, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: JSON.stringify({
-                        section: selectedClass,
-                        filenameDate: filenameDate,
-                        content: `QUESTION PAPER ${selectedClass} - ${shortDate}`,
-                        folderId: BACKUP_FOLDER_ID,
-                        pdfBase64: pdfBase64,
-                        pdfFilename: `QPaper_${selectedClass}_${filenameDate}.pdf`,
-                        kind: 'question-paper'
-                    }),
-                    redirect: 'follow'
-                });
-                console.log('✅ Question paper PDF saved to Drive:', await res.text());
-                driveOk = true;
-            } catch (e) {
-                console.log('Question paper Drive backup failed:', e);
-            }
 
             progressFill.style.width = '100%';
             progressFill.textContent = '100%';
 
             const owner = getOrgForClass(selectedClass);
             showAcknowledgement('Questions Uploaded!',
-                `✅ Questions uploaded to\n${owner}/${classFolder}/questions.txt\n\n📄 Question paper PDF ${driveOk ? 'saved to Drive' : '(Drive save failed — local copy not available)'}\n\n🔄 Exam will update in 1-2 minutes`, true);
+                `✅ Questions uploaded to\n${owner}/${classFolder}/questions.txt\n\n🔄 Exam will update in 1-2 minutes\n\n📄 Question paper PDF is being saved to Drive in the background.`, true);
 
+            // Clear notepad
             document.getElementById('typedRichNotepad').innerHTML = '';
             imageCounter = 0;
             updateTypedQuestionCount();
             updateUploadButton();
+
+            // ---- 2) NON-BLOCKING: build PDF → Drive ----
+            (async () => {
+                try {
+                    const pdfBase64 = await buildQuestionPaperPDFBase64();
+                    const selectedDate = document.getElementById('selectedDate').value;
+                    const [year, month, day] = selectedDate.split('-');
+                    const filenameDate = `${day}-${month}-${year.slice(-2)}`;
+
+                    const res = await fetch(BACKUP_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify({
+                            pdfBase64: pdfBase64,
+                            pdfFilename: `QPaper_${selectedClass}_${filenameDate}.pdf`,
+                            folderId: BACKUP_FOLDER_ID,
+                            kind: 'question-paper'
+                        }),
+                        redirect: 'follow'
+                    });
+                    console.log('Question paper PDF → Drive:', res.status, await res.text());
+                } catch (e) {
+                    console.warn('PDF to Drive skipped (does not affect upload):', e);
+                }
+            })();
         }
 
         async function uploadAnswerKey(progressFill, progressText, classFolder) {
