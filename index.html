@@ -70,7 +70,6 @@
         .acknowledgement-close:hover { background: #5a67d8; transform: translateY(-2px); }
         .current-org-display { background: #f0fdf4; padding: 10px 15px; border-radius: 8px; font-size: 14px; color: #166534; border: 1px solid #bbf7d0; margin-bottom: 15px; }
         .format-hint { background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 12px 15px; margin: 10px 0; font-family: 'Courier New', monospace; font-size: 13px; color: #7f1d1d; white-space: pre-wrap; line-height: 1.5; }
-        #typedNotepadContent:empty:before { content: attr(data-placeholder); color: #9ca3af; }
         @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
         @keyframes slideUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
         @media (max-width: 768px) {
@@ -98,6 +97,9 @@
         };
     </script>
     <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <script type="module">
+        import 'https://unpkg.com/mathlive?module';
+    </script>
 </head>
 <body>
     <div class="container">
@@ -153,7 +155,7 @@
                     </div>
                     <div class="folder-btn typed" data-folder="typed">
                         <h4>⌨️ Typed Questions</h4>
-                        <p>Type freely, math renders in place</p>
+                        <p>Type math with on-screen keyboard</p>
                     </div>
                     <div class="folder-btn answers" data-folder="answers">
                         <h4>✅ Answer Key</h4>
@@ -193,18 +195,21 @@
                 </div>
             </div>
 
-            <!-- TYPED QUESTIONS — normal notepad, math renders in place -->
+            <!-- TYPED QUESTIONS — MathLive with auto keyboard -->
             <div class="notepad-container" id="typedNotepadContainer" style="display: none;">
                 <div class="notepad-header" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
                     <h3>Typed Questions — Class <span id="typedNotepadClass">1D</span></h3>
                 </div>
-                <div class="format-hint">Type freely like a normal notepad. To add a math function, type it inside \( ... \) — for example: \( \frac{a^2}{b^2} = \frac{\tan^2 y}{\tan^2 x} \). It renders in place after you pause.</div>
+                <div class="format-hint">Click the box below — the math keyboard opens. Type your question (text and math together). Use the ⏎ key on the keyboard to start a new line for the next question.</div>
 
-                <div id="typedNotepadContent"
-                     contenteditable="true"
-                     data-placeholder="Type questions here… To add math, type it inside \( ... \)"
-                     style="width:100%; min-height:320px; padding:20px; border:none; background:#fafafa;
-                            font-size:16px; line-height:1.8; outline:none; overflow-y:auto;"></div>
+                <div style="padding:15px;">
+                    <math-field id="typedMathField"
+                        math-virtual-keyboard-policy="auto"
+                        style="width:100%; min-height:200px; font-size:20px; padding:12px;
+                               border:2px solid #cbd5e0; border-radius:8px; background:#fff; display:block;
+                               white-space:pre-wrap;">
+                    </math-field>
+                </div>
 
                 <div class="notepad-footer">
                     <div style="font-weight: 800; font-size: 20px; color: #000;">Questions: <span id="typedQuestionCount">0</span></div>
@@ -538,27 +543,18 @@
                 }
             });
 
-            // TYPED QUESTIONS — normal notepad with in-place math rendering
-            const typedArea = document.getElementById('typedNotepadContent');
+            // TYPED QUESTIONS — MathLive field with auto keyboard
+            const typedField = document.getElementById('typedMathField');
 
-            function renderMathInNotepad() {
-                if (window.MathJax && MathJax.typesetPromise) {
-                    MathJax.typesetPromise([typedArea]).catch(() => {});
-                }
-            }
-
-            let mathTimer;
-            typedArea.addEventListener('input', function() {
+            typedField.addEventListener('input', function() {
                 updateTypedQuestionCount();
                 updateUploadButton();
-                clearTimeout(mathTimer);
-                mathTimer = setTimeout(renderMathInNotepad, 700);
             });
 
             document.getElementById('typedClearBtn').onclick = function() {
-                if (!typedArea.innerText.trim()) return;
+                if (!typedField.getValue('latex').trim()) return;
                 if (!confirm('Clear all typed questions?')) return;
-                typedArea.innerHTML = '';
+                typedField.value = '';
                 updateTypedQuestionCount();
                 updateUploadButton();
             };
@@ -622,7 +618,8 @@
             if (selectedFolder === 'questions') {
                 uploadBtn.disabled = selectedFiles.length === 0;
             } else if (selectedFolder === 'typed') {
-                uploadBtn.disabled = document.getElementById('typedNotepadContent').innerText.trim().length === 0;
+                const field = document.getElementById('typedMathField');
+                uploadBtn.disabled = !field || !field.getValue('latex').trim();
             } else {
                 uploadBtn.disabled = document.getElementById('notepadContent').value.trim().length === 0;
             }
@@ -636,7 +633,8 @@
         }
 
         function updateTypedQuestionCount() {
-            const text = document.getElementById('typedNotepadContent').innerText.trim();
+            const field = document.getElementById('typedMathField');
+            const text = field ? field.getValue('latex').trim() : '';
             const blocks = text ? text.split(/\n\s*\n/).filter(b => b.trim()) : [];
             document.getElementById('typedQuestionCount').textContent = blocks.length;
         }
@@ -730,7 +728,8 @@
         }
 
         async function uploadTypedQuestions(progressFill, progressText, classFolder) {
-            let content = document.getElementById('typedNotepadContent').innerText.trim();
+            const field = document.getElementById('typedMathField');
+            let content = field.getValue('latex').trim();
             if (content.length === 0) throw new Error('No typed questions to upload');
 
             content = content.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
@@ -749,7 +748,7 @@
             showAcknowledgement('Questions Uploaded!',
                 `✅ Questions uploaded to\n${owner}/${classFolder}/questions.txt\n\n🔄 Exam will update in 1-2 minutes`, true);
 
-            document.getElementById('typedNotepadContent').innerHTML = '';
+            field.value = '';
             updateTypedQuestionCount();
             updateUploadButton();
         }
