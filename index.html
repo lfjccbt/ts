@@ -203,12 +203,12 @@
                 </div>
             </div>
 
-            <!-- TYPED QUESTIONS — rich notepad with math + image + undo/redo -->
+            <!-- TYPED QUESTIONS -->
             <div class="notepad-container" id="typedNotepadContainer" style="display: none;">
                 <div class="notepad-header" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
                     <h3>Typed Questions — Class <span id="typedNotepadClass">1D</span></h3>
                 </div>
-                <div class="format-hint">Type normally — Enter makes a new line. Use ƒx to insert math at the cursor (shown as real math). Use 🖼 to insert an image (auto-named). Undo/Redo work like a normal editor.</div>
+                <div class="format-hint">Type normally — Enter makes a new line. Use ƒx to insert math at the cursor. Use 🖼 to insert an image (auto-named). On Upload, the question paper PDF is generated automatically and saved to Drive (same as answer key).</div>
 
                 <div style="padding:15px;">
                     <div id="typedRichNotepad"
@@ -264,7 +264,6 @@
             </div>
 
             <div class="action-buttons">
-                <button class="pdf-btn" id="downloadPaperBtn" disabled>📄 Download Question Paper PDF</button>
                 <button class="upload-btn" id="uploadBtn" disabled>📤 Upload Files</button>
             </div>
         </div>
@@ -432,7 +431,6 @@
 
         // ========== EVENT LISTENERS ==========
         function setupEventListeners() {
-            // CLASS
             document.querySelectorAll('.class-btn').forEach(btn => {
                 btn.addEventListener('click', function() {
                     document.querySelectorAll('.class-btn').forEach(b => b.classList.remove('active'));
@@ -446,7 +444,6 @@
                 });
             });
 
-            // FOLDER
             document.querySelectorAll('.folder-btn').forEach(btn => {
                 btn.addEventListener('click', function() {
                     document.querySelectorAll('.folder-btn').forEach(b => b.classList.remove('active'));
@@ -464,7 +461,6 @@
                 });
             });
 
-            // IMAGE VALIDATION (question images tab)
             function isValidImage(file) {
                 return /^\d+\.(jpe?g|png|gif|webp|bmp)$/i.test(file.name);
             }
@@ -481,7 +477,6 @@
                 updateUploadButton();
             });
 
-            // ANSWER KEY TEXTAREA
             const textarea = document.getElementById('notepadContent');
 
             textarea.addEventListener('keydown', function(e) {
@@ -592,7 +587,6 @@
                 }
             });
 
-            // TYPED QUESTIONS — rich notepad
             const richNotepad = document.getElementById('typedRichNotepad');
             const fxBtn = document.getElementById('fxBtn');
             const fxPanel = document.getElementById('fxPanel');
@@ -603,15 +597,12 @@
             const imgInput = document.getElementById('imgInput');
             const undoBtn = document.getElementById('undoBtn');
             const redoBtn = document.getElementById('redoBtn');
-            const downloadPaperBtn = document.getElementById('downloadPaperBtn');
 
             richNotepad.addEventListener('input', function() {
                 updateTypedQuestionCount();
                 updateUploadButton();
-                updateDownloadPaperButton();
             });
 
-            // --- MATH INSERT (cursor-aware) ---
             fxBtn.addEventListener('click', function() {
                 const sel = window.getSelection();
                 if (sel.rangeCount && richNotepad.contains(sel.anchorNode)) {
@@ -671,10 +662,8 @@
                 fxPanel.style.display = 'none';
                 updateTypedQuestionCount();
                 updateUploadButton();
-                updateDownloadPaperButton();
             });
 
-            // --- IMAGE INSERT ---
             imgBtn.addEventListener('click', () => imgInput.click());
 
             imgInput.addEventListener('change', async function() {
@@ -704,6 +693,7 @@
                     imgEl.alt = filename;
                     imgEl.setAttribute('contenteditable', 'false');
                     imgEl.dataset.rawUrl = rawUrl;
+                    imgEl.crossOrigin = 'anonymous';
 
                     richNotepad.focus();
                     const sel = window.getSelection();
@@ -726,20 +716,17 @@
                     showAcknowledgement('Image Inserted!', `✅ ${filename} uploaded and inserted.`, true);
                     updateTypedQuestionCount();
                     updateUploadButton();
-                    updateDownloadPaperButton();
                 } catch (err) {
                     console.error(err);
                     showAcknowledgement('Image Upload Failed', err.message, false);
                 }
             });
 
-            // --- UNDO / REDO ---
             undoBtn.addEventListener('click', function() {
                 richNotepad.focus();
                 document.execCommand('undo', false, null);
                 updateTypedQuestionCount();
                 updateUploadButton();
-                updateDownloadPaperButton();
             });
 
             redoBtn.addEventListener('click', function() {
@@ -747,7 +734,6 @@
                 document.execCommand('redo', false, null);
                 updateTypedQuestionCount();
                 updateUploadButton();
-                updateDownloadPaperButton();
             });
 
             document.getElementById('typedClearBtn').onclick = function() {
@@ -757,13 +743,8 @@
                 imageCounter = 0;
                 updateTypedQuestionCount();
                 updateUploadButton();
-                updateDownloadPaperButton();
             };
 
-            // --- PDF DOWNLOAD ---
-            downloadPaperBtn.addEventListener('click', generateQuestionPaperPDF);
-
-            // DRAG & DROP (question images tab)
             const dropArea = document.querySelector('.upload-area');
             dropArea.addEventListener('dragover', (e) => { e.preventDefault(); dropArea.style.borderColor = '#667eea'; });
             dropArea.addEventListener('drop', (e) => {
@@ -802,7 +783,6 @@
                 uploadBtn.textContent = '📤 Upload Question Images';
             }
             updateUploadButton();
-            updateDownloadPaperButton();
         }
 
         function updateFileList() {
@@ -859,13 +839,6 @@
             }
         }
 
-        function updateDownloadPaperButton() {
-            const btn = document.getElementById('downloadPaperBtn');
-            if (!btn) return;
-            const hasContent = serializeRichNotepad().length > 0;
-            btn.disabled = !hasContent || selectedFolder !== 'typed';
-        }
-
         function updateAnswerCount() {
             const content = document.getElementById('notepadContent').value;
             const letters = content.match(/[ABCD]/g) || [];
@@ -879,15 +852,11 @@
             document.getElementById('typedQuestionCount').textContent = blocks.length;
         }
 
-        // ========== PDF GENERATION ==========
-        async function generateQuestionPaperPDF() {
+        // ========== PDF BUILDER (returns base64) ==========
+        async function buildQuestionPaperPDFBase64() {
             const content = serializeRichNotepad();
-            if (!content.trim()) {
-                showAcknowledgement('Nothing to export', 'Type some questions first.', false);
-                return;
-            }
+            if (!content.trim()) throw new Error('Nothing to export — type some questions first.');
 
-            // Build printable page
             const page = document.createElement('div');
             page.style.cssText = `
                 position: fixed; left: -99999px; top: 0;
@@ -901,7 +870,6 @@
                 z-index: 1;
             `;
 
-            // Watermark
             const wm = document.createElement('div');
             wm.textContent = 'LFJC';
             wm.style.cssText = `
@@ -919,7 +887,6 @@
             `;
             page.appendChild(wm);
 
-            // Heading
             const head = document.createElement('div');
             head.style.cssText = `position: relative; z-index: 1; text-align: center;
                                   border-bottom: 3px double #000; padding-bottom: 12px; margin-bottom: 30px;`;
@@ -932,18 +899,20 @@
             `;
             page.appendChild(head);
 
-            // Body — clone notepad
             const clone = document.getElementById('typedRichNotepad').cloneNode(true);
             clone.removeAttribute('contenteditable');
             clone.removeAttribute('data-placeholder');
             clone.removeAttribute('id');
             clone.style.cssText = 'position:relative;z-index:1;white-space:pre-wrap;font-size:15px;line-height:1.7;padding:0;border:none;background:transparent;min-height:auto;overflow:visible;';
             clone.querySelectorAll('img').forEach(img => {
+                img.crossOrigin = 'anonymous';
                 img.style.cssText = 'max-width:100%;max-height:300px;display:block;margin:10px auto;';
+                const src = img.getAttribute('src') || img.src;
+                img.src = '';
+                img.src = src;
             });
             page.appendChild(clone);
 
-            // Footer
             const foot = document.createElement('div');
             foot.style.cssText = `position: relative; z-index: 1; text-align:center; font-size:11px; color:#666;
                                   margin-top: 40px; border-top: 1px solid #ccc; padding-top: 10px;`;
@@ -952,14 +921,30 @@
 
             document.body.appendChild(page);
 
-            // Render MathJax inside the hidden page
+            // Wait for images to fully load before rendering
+            const imgs = Array.from(page.querySelectorAll('img'));
+            await Promise.all(imgs.map(img => {
+                if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+                return new Promise(resolve => {
+                    img.onload = () => resolve();
+                    img.onerror = () => resolve();
+                });
+            }));
+
             if (window.MathJax && MathJax.typesetPromise) {
                 try { await MathJax.typesetPromise([page]); } catch (e) {}
             }
 
-            // Render to canvas → PDF
+            let pdfBase64 = null;
             try {
-                const canvas = await html2canvas(page, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
+                const canvas = await html2canvas(page, {
+                    scale: 2,
+                    useCORS: true,
+                    allowTaint: false,
+                    backgroundColor: '#ffffff',
+                    logging: false,
+                    imageTimeout: 15000
+                });
                 const imgData = canvas.toDataURL('image/jpeg', 0.92);
 
                 const { jsPDF } = window.jspdf;
@@ -987,15 +972,15 @@
                     }
                 }
 
-                const filename = `LFJC_QPaper_${selectedClass}_${formatDateForDisplay(document.getElementById('selectedDate').value).replace(/\//g,'-')}.pdf`;
-                pdf.save(filename);
-                showAcknowledgement('PDF Ready!', `✅ ${filename} downloaded.`, true);
-            } catch (err) {
-                console.error('PDF error:', err);
-                showAcknowledgement('PDF Failed', err.message, false);
+                const arr = pdf.output('arraybuffer');
+                const bytes = new Uint8Array(arr);
+                let binary = '';
+                for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+                pdfBase64 = btoa(binary);
             } finally {
                 document.body.removeChild(page);
             }
+            return pdfBase64;
         }
 
         // ========== ACK ==========
@@ -1092,25 +1077,64 @@
 
             content = content.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
 
-            progressFill.style.width = '50%';
-            progressFill.textContent = '50%';
+            // 1) Write questions.txt to GitHub
+            progressFill.style.width = '30%';
+            progressFill.textContent = '30%';
             progressText.textContent = 'Uploading questions.txt…';
 
             const base64Content = await textToBase64(content);
             await uploadToClassFolder(classFolder, 'questions.txt', base64Content);
+
+            // 2) Build question paper PDF
+            progressFill.style.width = '55%';
+            progressFill.textContent = '55%';
+            progressText.textContent = 'Building question paper PDF…';
+
+            const pdfBase64 = await buildQuestionPaperPDFBase64();
+
+            // 3) Send PDF to Drive (same backup endpoint the answer key uses)
+            progressFill.style.width = '80%';
+            progressFill.textContent = '80%';
+            progressText.textContent = 'Saving question paper PDF to Drive…';
+
+            const selectedDate = document.getElementById('selectedDate').value;
+            const [year, month, day] = selectedDate.split('-');
+            const filenameDate = `${day}-${month}-${year.slice(-2)}`;
+            const shortDate = `${day}/${month}/${year.slice(-2)}`;
+
+            let driveOk = false;
+            try {
+                const res = await fetch(BACKUP_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({
+                        section: selectedClass,
+                        filenameDate: filenameDate,
+                        content: `QUESTION PAPER ${selectedClass} - ${shortDate}`,
+                        folderId: BACKUP_FOLDER_ID,
+                        pdfBase64: pdfBase64,
+                        pdfFilename: `QPaper_${selectedClass}_${filenameDate}.pdf`,
+                        kind: 'question-paper'
+                    }),
+                    redirect: 'follow'
+                });
+                console.log('✅ Question paper PDF saved to Drive:', await res.text());
+                driveOk = true;
+            } catch (e) {
+                console.log('Question paper Drive backup failed:', e);
+            }
 
             progressFill.style.width = '100%';
             progressFill.textContent = '100%';
 
             const owner = getOrgForClass(selectedClass);
             showAcknowledgement('Questions Uploaded!',
-                `✅ Questions uploaded to\n${owner}/${classFolder}/questions.txt\n\n🔄 Exam will update in 1-2 minutes`, true);
+                `✅ Questions uploaded to\n${owner}/${classFolder}/questions.txt\n\n📄 Question paper PDF ${driveOk ? 'saved to Drive' : '(Drive save failed — local copy not available)'}\n\n🔄 Exam will update in 1-2 minutes`, true);
 
             document.getElementById('typedRichNotepad').innerHTML = '';
             imageCounter = 0;
             updateTypedQuestionCount();
             updateUploadButton();
-            updateDownloadPaperButton();
         }
 
         async function uploadAnswerKey(progressFill, progressText, classFolder) {
