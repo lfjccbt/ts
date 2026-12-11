@@ -70,6 +70,8 @@
         .acknowledgement-close:hover { background: #5a67d8; transform: translateY(-2px); }
         .current-org-display { background: #f0fdf4; padding: 10px 15px; border-radius: 8px; font-size: 14px; color: #166534; border: 1px solid #bbf7d0; margin-bottom: 15px; }
         .format-hint { background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 12px 15px; margin: 10px 0; font-family: 'Courier New', monospace; font-size: 13px; color: #7f1d1d; white-space: pre-wrap; line-height: 1.5; }
+        .math-chip { display: inline-block; padding: 2px 4px; border-radius: 4px; background: #eef2ff; border: 1px solid #c7d2fe; vertical-align: middle; cursor: default; }
+        #typedRichNotepad:empty:before { content: attr(data-placeholder); color: #9ca3af; }
         @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
         @keyframes slideUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
         @media (max-width: 768px) {
@@ -195,19 +197,20 @@
                 </div>
             </div>
 
-            <!-- TYPED QUESTIONS — normal notepad + math keyboard button -->
+            <!-- TYPED QUESTIONS — rich notepad, math inserted as rendered chip -->
             <div class="notepad-container" id="typedNotepadContainer" style="display: none;">
                 <div class="notepad-header" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
                     <h3>Typed Questions — Class <span id="typedNotepadClass">1D</span></h3>
                 </div>
-                <div class="format-hint">Type normally — Enter goes to the next line. When you need a math function, click the ƒx button below. The math is inserted into the notepad at the cursor.</div>
+                <div class="format-hint">Type normally — Enter goes to the next line. To insert a math function, click ƒx below. The equation appears inside the notepad as real math — you will never see code.</div>
 
                 <div style="padding:15px;">
-                    <textarea id="typedNotepadContent"
-                              placeholder="Type questions here. Use Enter for a new line. Use ƒx to insert math."
-                              style="width:100%; height:280px; padding:15px; border:2px solid #cbd5e0;
-                                     border-radius:8px; font-size:15px; font-family:'Courier New',monospace;
-                                     line-height:1.7; resize:vertical;"></textarea>
+                    <div id="typedRichNotepad"
+                         contenteditable="true"
+                         data-placeholder="Type questions here. Enter for new line. Use ƒx to insert math."
+                         style="width:100%; min-height:280px; padding:15px; border:2px solid #cbd5e0;
+                                border-radius:8px; font-size:15px; font-family:'Courier New',monospace;
+                                line-height:1.9; background:#fff; outline:none; overflow-y:auto;"></div>
 
                     <div style="margin-top:10px; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
                         <button id="fxBtn" style="padding:10px 18px; background:#667eea; color:#fff; border:none;
@@ -572,25 +575,22 @@
                 }
             });
 
-            // TYPED QUESTIONS — normal notepad + ƒx insert
-            const typedArea = document.getElementById('typedNotepadContent');
+            // TYPED QUESTIONS — rich notepad, math inserted as rendered chip
+            const richNotepad = document.getElementById('typedRichNotepad');
             const fxBtn = document.getElementById('fxBtn');
             const fxPanel = document.getElementById('fxPanel');
             const fxField = document.getElementById('fxField');
             const fxInsertBtn = document.getElementById('fxInsertBtn');
             const fxCancelBtn = document.getElementById('fxCancelBtn');
 
-            typedArea.addEventListener('input', function() {
+            richNotepad.addEventListener('input', function() {
                 updateTypedQuestionCount();
                 updateUploadButton();
             });
 
             fxBtn.addEventListener('click', function() {
                 fxPanel.style.display = 'block';
-                // trigger keyboard by focusing the field
-                setTimeout(() => {
-                    try { fxField.focus(); } catch (err) {}
-                }, 50);
+                setTimeout(() => { try { fxField.focus(); } catch (err) {} }, 50);
             });
 
             fxCancelBtn.addEventListener('click', function() {
@@ -602,25 +602,45 @@
                 const latex = fxField.getValue('latex').trim();
                 if (!latex) { fxPanel.style.display = 'none'; return; }
 
-                // insert as \( latex \) at the cursor in the textarea
-                const insertText = `\\( ${latex} \\)`;
-                const start = typedArea.selectionStart;
-                const end = typedArea.selectionEnd;
-                typedArea.value = typedArea.value.substring(0, start) + insertText + typedArea.value.substring(end);
-                typedArea.setSelectionRange(start + insertText.length, start + insertText.length);
+                // create a rendered math chip; store latex in data attribute
+                const chip = document.createElement('span');
+                chip.className = 'math-chip';
+                chip.setAttribute('contenteditable', 'false');
+                chip.dataset.latex = latex;
+                chip.textContent = `\\( ${latex} \\)`;
+
+                // insert at caret inside the rich notepad
+                richNotepad.focus();
+                const sel = window.getSelection();
+                if (sel.rangeCount && richNotepad.contains(sel.anchorNode)) {
+                    const range = sel.getRangeAt(0);
+                    range.deleteContents();
+                    range.insertNode(chip);
+                    // move caret after the chip
+                    range.setStartAfter(chip);
+                    range.collapse(true);
+                    sel.removeAllRanges();
+                    sel.addRange(range);
+                } else {
+                    richNotepad.appendChild(chip);
+                }
+
+                // render the chip with MathJax
+                if (window.MathJax && MathJax.typesetPromise) {
+                    MathJax.typesetPromise([chip]).catch(() => {});
+                }
 
                 fxField.value = '';
                 fxPanel.style.display = 'none';
-                typedArea.focus();
 
                 updateTypedQuestionCount();
                 updateUploadButton();
             });
 
             document.getElementById('typedClearBtn').onclick = function() {
-                if (!typedArea.value.trim()) return;
+                if (!richNotepad.innerText.trim() && !richNotepad.querySelector('.math-chip')) return;
                 if (!confirm('Clear all typed questions?')) return;
-                typedArea.value = '';
+                richNotepad.innerHTML = '';
                 updateTypedQuestionCount();
                 updateUploadButton();
             };
@@ -677,6 +697,27 @@
             }
         }
 
+        // Serialize rich notepad → plain text where each math chip becomes \( latex \)
+        function serializeRichNotepad() {
+            const root = document.getElementById('typedRichNotepad');
+            let out = '';
+            const walk = (node) => {
+                if (node.nodeType === 3) { out += node.textContent; return; }
+                if (node.nodeType !== 1) return;
+                if (node.classList && node.classList.contains('math-chip')) {
+                    out += `\\( ${node.dataset.latex} \\)`;
+                    return;
+                }
+                if (node.tagName === 'BR') { out += '\n'; return; }
+                const isBlock = /^(DIV|P|LI)$/.test(node.tagName);
+                if (isBlock && out && !out.endsWith('\n')) out += '\n';
+                Array.from(node.childNodes).forEach(walk);
+                if (isBlock && out && !out.endsWith('\n')) out += '\n';
+            };
+            Array.from(root.childNodes).forEach(walk);
+            return out.replace(/\n{3,}/g, '\n\n').trim();
+        }
+
         function updateUploadButton() {
             const uploadBtn = document.getElementById('uploadBtn');
             const hasToken = accessToken && accessToken.length > 10;
@@ -684,7 +725,7 @@
             if (selectedFolder === 'questions') {
                 uploadBtn.disabled = selectedFiles.length === 0;
             } else if (selectedFolder === 'typed') {
-                uploadBtn.disabled = document.getElementById('typedNotepadContent').value.trim().length === 0;
+                uploadBtn.disabled = serializeRichNotepad().length === 0;
             } else {
                 uploadBtn.disabled = document.getElementById('notepadContent').value.trim().length === 0;
             }
@@ -698,7 +739,7 @@
         }
 
         function updateTypedQuestionCount() {
-            const text = document.getElementById('typedNotepadContent').value.trim();
+            const text = serializeRichNotepad();
             const blocks = text ? text.split(/\n\s*\n/).filter(b => b.trim()) : [];
             document.getElementById('typedQuestionCount').textContent = blocks.length;
         }
@@ -792,7 +833,7 @@
         }
 
         async function uploadTypedQuestions(progressFill, progressText, classFolder) {
-            let content = document.getElementById('typedNotepadContent').value.trim();
+            let content = serializeRichNotepad();
             if (content.length === 0) throw new Error('No typed questions to upload');
 
             content = content.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
@@ -811,7 +852,7 @@
             showAcknowledgement('Questions Uploaded!',
                 `✅ Questions uploaded to\n${owner}/${classFolder}/questions.txt\n\n🔄 Exam will update in 1-2 minutes`, true);
 
-            document.getElementById('typedNotepadContent').value = '';
+            document.getElementById('typedRichNotepad').innerHTML = '';
             updateTypedQuestionCount();
             updateUploadButton();
         }
