@@ -157,7 +157,7 @@
                     </div>
                     <div class="folder-btn typed" data-folder="typed">
                         <h4>⌨️ Typed Questions</h4>
-                        <p>Notepad + math keyboard</p>
+                        <p>Notepad + math + image insert</p>
                     </div>
                     <div class="folder-btn answers" data-folder="answers">
                         <h4>✅ Answer Key</h4>
@@ -197,17 +197,17 @@
                 </div>
             </div>
 
-            <!-- TYPED QUESTIONS — rich notepad, math inserted as rendered chip -->
+            <!-- TYPED QUESTIONS — rich notepad with math + image insert -->
             <div class="notepad-container" id="typedNotepadContainer" style="display: none;">
                 <div class="notepad-header" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
                     <h3>Typed Questions — Class <span id="typedNotepadClass">1D</span></h3>
                 </div>
-                <div class="format-hint">Type normally — Enter goes to the next line. To insert a math function, click ƒx below. The equation appears inside the notepad as real math — you will never see code.</div>
+                <div class="format-hint">Type normally — Enter makes a new line. Use ƒx to insert math (shown as real math, no code). Use 🖼 to insert an image (auto-named, auto-uploaded, no typing).</div>
 
                 <div style="padding:15px;">
                     <div id="typedRichNotepad"
                          contenteditable="true"
-                         data-placeholder="Type questions here. Enter for new line. Use ƒx to insert math."
+                         data-placeholder="Type questions here. Enter for new line. Use ƒx for math, 🖼 for image."
                          style="width:100%; min-height:280px; padding:15px; border:2px solid #cbd5e0;
                                 border-radius:8px; font-size:15px; font-family:'Courier New',monospace;
                                 line-height:1.9; background:#fff; outline:none; overflow-y:auto;"></div>
@@ -217,9 +217,15 @@
                                 border-radius:6px; font-weight:600; cursor:pointer; font-size:15px;">
                             ƒx Insert Math
                         </button>
-                        <span style="font-size:12px; color:#666;">opens the math keyboard</span>
+                        <button id="imgBtn" style="padding:10px 18px; background:#10b981; color:#fff; border:none;
+                                border-radius:6px; font-weight:600; cursor:pointer; font-size:15px;">
+                            🖼 Insert Image
+                        </button>
+                        <input type="file" id="imgInput" accept="image/*" style="display:none;">
+                        <span style="font-size:12px; color:#666;">math keyboard / auto image upload</span>
                     </div>
 
+                    <!-- MATH KEYBOARD PANEL -->
                     <div id="fxPanel" style="display:none; margin-top:12px; padding:12px;
                             border:1px solid #e5e7eb; border-radius:8px; background:#f9fafb;">
                         <div style="margin-bottom:8px; font-size:13px; font-weight:600; color:#374151;">
@@ -283,6 +289,7 @@
         let selectedFolder = "questions";
         let accessToken = localStorage.getItem('access_token') || '';
         let pendingCursorToNewRow = false;
+        let imageCounter = 0;   // per-question image counter
 
         // ========== TOKEN ==========
         const tokenInput = document.getElementById('accessToken');
@@ -447,7 +454,7 @@
                 });
             });
 
-            // IMAGE VALIDATION
+            // IMAGE VALIDATION (question images tab)
             function isValidImage(file) {
                 return /^\d+\.(jpe?g|png|gif|webp|bmp)$/i.test(file.name);
             }
@@ -575,19 +582,22 @@
                 }
             });
 
-            // TYPED QUESTIONS — rich notepad, math inserted as rendered chip
+            // TYPED QUESTIONS — rich notepad with math + image
             const richNotepad = document.getElementById('typedRichNotepad');
             const fxBtn = document.getElementById('fxBtn');
             const fxPanel = document.getElementById('fxPanel');
             const fxField = document.getElementById('fxField');
             const fxInsertBtn = document.getElementById('fxInsertBtn');
             const fxCancelBtn = document.getElementById('fxCancelBtn');
+            const imgBtn = document.getElementById('imgBtn');
+            const imgInput = document.getElementById('imgInput');
 
             richNotepad.addEventListener('input', function() {
                 updateTypedQuestionCount();
                 updateUploadButton();
             });
 
+            // --- MATH INSERT ---
             fxBtn.addEventListener('click', function() {
                 fxPanel.style.display = 'block';
                 setTimeout(() => { try { fxField.focus(); } catch (err) {} }, 50);
@@ -602,21 +612,18 @@
                 const latex = fxField.getValue('latex').trim();
                 if (!latex) { fxPanel.style.display = 'none'; return; }
 
-                // create a rendered math chip; store latex in data attribute
                 const chip = document.createElement('span');
                 chip.className = 'math-chip';
                 chip.setAttribute('contenteditable', 'false');
                 chip.dataset.latex = latex;
                 chip.textContent = `\\( ${latex} \\)`;
 
-                // insert at caret inside the rich notepad
                 richNotepad.focus();
                 const sel = window.getSelection();
                 if (sel.rangeCount && richNotepad.contains(sel.anchorNode)) {
                     const range = sel.getRangeAt(0);
                     range.deleteContents();
                     range.insertNode(chip);
-                    // move caret after the chip
                     range.setStartAfter(chip);
                     range.collapse(true);
                     sel.removeAllRanges();
@@ -625,27 +632,88 @@
                     richNotepad.appendChild(chip);
                 }
 
-                // render the chip with MathJax
                 if (window.MathJax && MathJax.typesetPromise) {
                     MathJax.typesetPromise([chip]).catch(() => {});
                 }
 
                 fxField.value = '';
                 fxPanel.style.display = 'none';
-
                 updateTypedQuestionCount();
                 updateUploadButton();
             });
 
+            // --- IMAGE INSERT (auto-name + auto-upload + auto-<img>) ---
+            imgBtn.addEventListener('click', () => imgInput.click());
+
+            imgInput.addEventListener('change', async function() {
+                const file = this.files[0];
+                if (!file) return;
+
+                if (!accessToken || accessToken.length < 10) {
+                    showAcknowledgement('No Token', 'Save your access token first.', false);
+                    return;
+                }
+
+                try {
+                    // figure out question number by counting Q's already in notepad
+                    const qCount = countQuestionsInNotepad();
+                    const qNum = qCount + 1;
+                    imageCounter++;
+                    const ext = (file.name.split('.').pop() || 'png').toLowerCase();
+                    const filename = `q${qNum}_img${imageCounter}.${ext}`;
+
+                    const base64 = await fileToBase64(file);
+                    await uploadToClassFolder(CLASS_REPO[selectedClass], `questions/${filename}`, base64);
+
+                    const owner = getOrgForClass(selectedClass);
+                    const rawUrl = `https://raw.githubusercontent.com/${owner}/${CLASS_REPO[selectedClass]}/main/questions/${filename}`;
+
+                    // insert <img> as a non-editable token in the notepad
+                    const imgEl = document.createElement('img');
+                    imgEl.src = rawUrl;
+                    imgEl.alt = filename;
+                    imgEl.setAttribute('contenteditable', 'false');
+                    imgEl.dataset.rawUrl = rawUrl;
+                    imgEl.style.cssText = 'max-width:100%; max-height:220px; display:block; margin:8px 0; border:1px solid #e5e7eb; border-radius:6px;';
+
+                    richNotepad.focus();
+                    const sel = window.getSelection();
+                    if (sel.rangeCount && richNotepad.contains(sel.anchorNode)) {
+                        const range = sel.getRangeAt(0);
+                        range.deleteContents();
+                        range.insertNode(imgEl);
+                        range.setStartAfter(imgEl);
+                        range.collapse(true);
+                        sel.removeAllRanges();
+                        sel.addRange(range);
+                    } else {
+                        richNotepad.appendChild(imgEl);
+                    }
+
+                    // Add a line break after image so next typing starts on new line
+                    const br = document.createElement('br');
+                    imgEl.parentNode.insertBefore(br, imgEl.nextSibling);
+
+                    imgInput.value = '';
+                    showAcknowledgement('Image Inserted!', `✅ ${filename} uploaded and inserted.`, true);
+                    updateTypedQuestionCount();
+                    updateUploadButton();
+                } catch (err) {
+                    console.error(err);
+                    showAcknowledgement('Image Upload Failed', err.message, false);
+                }
+            });
+
             document.getElementById('typedClearBtn').onclick = function() {
-                if (!richNotepad.innerText.trim() && !richNotepad.querySelector('.math-chip')) return;
+                if (!richNotepad.innerText.trim() && !richNotepad.querySelector('.math-chip') && !richNotepad.querySelector('img')) return;
                 if (!confirm('Clear all typed questions?')) return;
                 richNotepad.innerHTML = '';
+                imageCounter = 0;
                 updateTypedQuestionCount();
                 updateUploadButton();
             };
 
-            // DRAG & DROP
+            // DRAG & DROP (question images tab)
             const dropArea = document.querySelector('.upload-area');
             dropArea.addEventListener('dragover', (e) => { e.preventDefault(); dropArea.style.borderColor = '#667eea'; });
             dropArea.addEventListener('drop', (e) => {
@@ -697,7 +765,7 @@
             }
         }
 
-        // Serialize rich notepad → plain text where each math chip becomes \( latex \)
+        // Serialize rich notepad → plain text where math chips become \( latex \) and images become <img src="url">
         function serializeRichNotepad() {
             const root = document.getElementById('typedRichNotepad');
             let out = '';
@@ -708,6 +776,10 @@
                     out += `\\( ${node.dataset.latex} \\)`;
                     return;
                 }
+                if (node.tagName === 'IMG') {
+                    out += `<img src="${node.dataset.rawUrl || node.src}">`;
+                    return;
+                }
                 if (node.tagName === 'BR') { out += '\n'; return; }
                 const isBlock = /^(DIV|P|LI)$/.test(node.tagName);
                 if (isBlock && out && !out.endsWith('\n')) out += '\n';
@@ -716,6 +788,12 @@
             };
             Array.from(root.childNodes).forEach(walk);
             return out.replace(/\n{3,}/g, '\n\n').trim();
+        }
+
+        function countQuestionsInNotepad() {
+            const text = serializeRichNotepad();
+            const matches = text.match(/^Q\s*\d+\s*[:.\)]/gim);
+            return matches ? matches.length : 0;
         }
 
         function updateUploadButton() {
@@ -853,6 +931,7 @@
                 `✅ Questions uploaded to\n${owner}/${classFolder}/questions.txt\n\n🔄 Exam will update in 1-2 minutes`, true);
 
             document.getElementById('typedRichNotepad').innerHTML = '';
+            imageCounter = 0;
             updateTypedQuestionCount();
             updateUploadButton();
         }
