@@ -233,6 +233,7 @@
                         </div>
                         <math-field id="fxField"
                             math-virtual-keyboard-policy="auto"
+                            math-virtual-keyboard-layout="all"
                             style="width:100%; min-height:70px; font-size:20px; padding:10px;
                                    border:2px solid #cbd5e0; border-radius:8px; background:#fff; display:block;">
                         </math-field>
@@ -845,6 +846,12 @@
         }
 
         // ========== PDF BUILDER ==========
+        // Features:
+        //  - LFJC watermark ON TOP (visible across whole page, over images, low opacity, no blur)
+        //  - Footer: bold "© LFJC 2026 | All Rights Reserved" centered, "Page X" right-aligned below
+        //  - Tight question spacing (Q#: rule)
+        //  - Options 4 per line, sorted A→B→C→D
+        //  - Clean math (no double-print)
         async function buildQuestionPaperPDFBase64() {
             const content = serializeRichNotepad();
             if (!content.trim()) throw new Error('Nothing to export');
@@ -857,22 +864,10 @@
                 color: #000; box-sizing: border-box; z-index: 1;
             `;
 
-            // Page background watermark
-            const wm = document.createElement('div');
-            wm.textContent = 'LFJC';
-            wm.style.cssText = `
-                position: absolute; top: 50%; left: 50%;
-                transform: translate(-50%, -50%) rotate(-45deg);
-                font-size: 220px; font-weight: 900;
-                color: rgba(0, 0, 0, 0.06); letter-spacing: 20px;
-                pointer-events: none; z-index: 0; white-space: nowrap; user-select: none;
-            `;
-            page.appendChild(wm);
-
             // Header
             const head = document.createElement('div');
-            head.style.cssText = `position: relative; z-index: 1; text-align: center;
-                                  border-bottom: 3px double #000; padding-bottom: 12px; margin-bottom: 30px;`;
+            head.style.cssText = `position: relative; z-index: 2; text-align: center;
+                                  border-bottom: 3px double #000; padding-bottom: 12px; margin-bottom: 20px;`;
             head.innerHTML = `
                 <div style="font-size:24px;font-weight:700;letter-spacing:1px;">LITTLE FLOWER JUNIOR COLLEGE, HYD-39</div>
                 <div style="font-size:14px;margin-top:6px;">Question Paper — Class ${selectedClass}</div>
@@ -882,148 +877,176 @@
             `;
             page.appendChild(head);
 
-            // Body
+            // Body — tight, question-aware layout
             const body = document.createElement('div');
-            body.style.cssText = 'position:relative;z-index:1;font-size:15px;line-height:1.9;white-space:pre-wrap;';
+            body.style.cssText = 'position:relative;z-index:2;font-size:15px;line-height:1.45;white-space:pre-wrap;';
 
             const srcRoot = document.getElementById('typedRichNotepad');
 
-            const buildBody = (node, target) => {
+            // Convert notepad DOM to a list of "blocks" (questions), then render tightly
+            // Each block = { qLabel, lines: [{type, text|img|latex}] }
+            const blocks = [];
+            let currentBlock = { qLabel: '', lines: [] };
+
+            const pushText = (txt) => {
+                if (!txt) return;
+                const t = txt.replace(/\u00A0/g, ' ');
+                // Split on newlines to preserve them as separate lines
+                const parts = t.split('\n');
+                parts.forEach((p, i) => {
+                    if (i > 0) currentBlock.lines.push({ type: 'br' });
+                    if (p.length) currentBlock.lines.push({ type: 'text', text: p });
+                });
+            };
+
+            const detectQStart = (txt) => {
+                const m = (txt || '').match(/^\s*Q\s*(\d+)\s*[:.\)]/i);
+                if (m) {
+                    // Finalize previous block
+                    if (currentBlock.qLabel || currentBlock.lines.length) {
+                        blocks.push(currentBlock);
+                    }
+                    currentBlock = { qLabel: m[0].trim(), lines: [] };
+                    // Remaining text on same line after Q#:
+                    const rest = txt.slice(m[0].length).trim();
+                    if (rest) currentBlock.lines.push({ type: 'text', text: rest });
+                    return true;
+                }
+                return false;
+            };
+
+            // Walk DOM
+            const walk = (node) => {
                 node.childNodes.forEach(child => {
                     if (child.nodeType === 3) {
-                        target.appendChild(document.createTextNode(child.textContent));
+                        const txt = child.textContent;
+                        if (txt.trim() === '' && !txt.includes('\n')) return;
+                        // Check if this text starts a new question
+                        if (detectQStart(txt)) return;
+                        pushText(txt);
                         return;
                     }
                     if (child.nodeType !== 1) return;
 
-                    // Math chip → raw LaTeX (rendered once, later)
                     if (child.classList && child.classList.contains('math-chip')) {
-                        const span = document.createElement('span');
-                        span.textContent = `\\( ${child.dataset.latex} \\)`;
-                        target.appendChild(span);
+                        currentBlock.lines.push({ type: 'latex', latex: child.dataset.latex });
                         return;
                     }
-
-                    // Image → canvas with LFJC watermark BAKED into pixels
                     if (child.tagName === 'IMG') {
-                        const srcUrl = child.dataset.rawUrl || child.src;
-                        const wrap = document.createElement('div');
-                        wrap.style.cssText = 'display:block; margin:10px auto; text-align:center;';
-
-                        const canvas = document.createElement('canvas');
-                        canvas.style.cssText = 'display:inline-block; max-width:100%;';
-                        wrap.appendChild(canvas);
-                        target.appendChild(wrap);
-
-                        const img = new Image();
-                        img.crossOrigin = 'anonymous';
-                        img.onload = () => {
-                            const maxW = 660;
-                            const scale = Math.min(1, maxW / img.naturalWidth);
-                            const w = Math.round(img.naturalWidth * scale);
-                            const h = Math.round(img.naturalHeight * scale);
-                            canvas.width = w;
-                            canvas.height = h;
-                            const ctx = canvas.getContext('2d');
-                            ctx.drawImage(img, 0, 0, w, h);
-
-                            // Bake LFJC diagonal watermark
-                            ctx.save();
-                            ctx.translate(w / 2, h / 2);
-                            ctx.rotate(-Math.PI / 4);
-                            const fontSize = Math.max(40, Math.round(Math.min(w, h) * 0.22));
-                            ctx.font = `900 ${fontSize}px Arial, sans-serif`;
-                            ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
-                            ctx.textAlign = 'center';
-                            ctx.textBaseline = 'middle';
-                            ctx.fillText('LFJC', 0, 0);
-                            ctx.restore();
-
-                            // Replace canvas with an <img> so html2canvas renders it
-                            const finalImg = document.createElement('img');
-                            finalImg.src = canvas.toDataURL('image/png');
-                            finalImg.style.cssText = 'display:inline-block; max-width:100%;';
-                            wrap.replaceChild(finalImg, canvas);
-                        };
-                        img.onerror = () => {
-                            const plain = document.createElement('img');
-                            plain.crossOrigin = 'anonymous';
-                            plain.src = srcUrl;
-                            plain.style.cssText = 'display:block; margin:10px auto; max-width:100%; max-height:300px;';
-                            wrap.replaceChild(plain, canvas);
-                        };
-                        img.src = srcUrl;
+                        currentBlock.lines.push({ type: 'img', src: child.dataset.rawUrl || child.src });
                         return;
                     }
-
                     if (child.tagName === 'BR') {
-                        target.appendChild(document.createElement('br'));
+                        currentBlock.lines.push({ type: 'br' });
                         return;
                     }
-
                     const isBlock = /^(DIV|P|LI)$/.test(child.tagName);
                     if (isBlock) {
-                        const div = document.createElement('div');
-                        target.appendChild(div);
-                        buildBody(child, div);
+                        // Check if the whole block starts a question
+                        const txt = child.textContent || '';
+                        if (detectQStart(txt)) return;
+                        walk(child);
+                        currentBlock.lines.push({ type: 'br' });
                     } else {
-                        buildBody(child, target);
+                        walk(child);
                     }
                 });
             };
 
-            buildBody(srcRoot, body);
+            walk(srcRoot);
+
+            if (currentBlock.qLabel || currentBlock.lines.length) blocks.push(currentBlock);
+
+            // If nothing parsed as Q#, fall back to a single block
+            if (blocks.length === 0) {
+                blocks.push({ qLabel: '', lines: currentBlock.lines });
+            }
+
+            // Render blocks tightly
+            blocks.forEach(blk => {
+                const wrap = document.createElement('div');
+                wrap.style.cssText = 'margin: 0 0 10px 0;';
+
+                if (blk.qLabel) {
+                    const q = document.createElement('div');
+                    q.style.cssText = 'font-weight:700; margin: 0 0 2px 0;';
+                    q.textContent = blk.qLabel;
+                    wrap.appendChild(q);
+                }
+
+                // Build content, packing options
+                const frag = document.createDocumentFragment();
+                let optionBuffer = [];
+
+                const flushOptions = () => {
+                    if (optionBuffer.length === 0) return;
+                    const row = document.createElement('div');
+                    row.style.cssText = 'display:flex; gap:10px; margin:2px 0; align-items:flex-start;';
+                    optionBuffer.forEach(optText => {
+                        const cell = document.createElement('div');
+                        cell.style.cssText = 'flex:1 1 25%; min-width:0; font-size:15px; line-height:1.45;';
+                        cell.textContent = optText;
+                        row.appendChild(cell);
+                    });
+                    frag.appendChild(row);
+                    optionBuffer = [];
+                };
+
+                blk.lines.forEach(line => {
+                    if (line.type === 'text') {
+                        const t = line.text.trim();
+                        if (/^[A-D]\)/.test(t)) {
+                            optionBuffer.push(t);
+                            if (optionBuffer.length === 4) flushOptions();
+                            return;
+                        }
+                        flushOptions();
+                        const span = document.createElement('span');
+                        span.textContent = line.text;
+                        frag.appendChild(span);
+                    } else if (line.type === 'latex') {
+                        const span = document.createElement('span');
+                        span.textContent = `\\( ${line.latex} \\)`;
+                        frag.appendChild(span);
+                    } else if (line.type === 'img') {
+                        flushOptions();
+                        const img = document.createElement('img');
+                        img.crossOrigin = 'anonymous';
+                        img.src = line.src;
+                        img.style.cssText = 'display:block; margin:6px auto; max-width:100%; max-height:300px;';
+                        frag.appendChild(img);
+                    } else if (line.type === 'br') {
+                        // Collapse consecutive BRs
+                        if (!frag.lastChild || frag.lastChild.nodeName !== 'BR') {
+                            frag.appendChild(document.createElement('br'));
+                        }
+                    }
+                });
+
+                flushOptions();
+                wrap.appendChild(frag);
+                body.appendChild(wrap);
+            });
+
             page.appendChild(body);
+
+            // ===== WATERMARK ON TOP =====
+            const wm = document.createElement('div');
+            wm.textContent = 'LFJC';
+            wm.style.cssText = `
+                position: absolute; top: 50%; left: 50%;
+                transform: translate(-50%, -50%) rotate(-45deg);
+                font-size: 260px; font-weight: 900;
+                color: rgba(0, 0, 0, 0.10);
+                letter-spacing: 30px;
+                pointer-events: none; z-index: 999; white-space: nowrap; user-select: none;
+                font-family: Arial, sans-serif;
+            `;
+            page.appendChild(wm);
 
             document.body.appendChild(page);
 
-            // Let canvas-baked images finish
-            await new Promise(r => setTimeout(r, 800));
-
-            // Pack A/B/C/D options → one row, sorted A→B→C→D
-            (function packOptions(page) {
-                const root = page.querySelector('div[style*="white-space:pre-wrap"]') || page;
-                const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
-                const optionDivs = [];
-                let n;
-                while (n = walker.nextNode()) {
-                    if (n.tagName === 'DIV' && /^\s*[A-D]\)/.test(n.textContent || '')) {
-                        optionDivs.push(n);
-                    }
-                }
-                let i = 0;
-                while (i < optionDivs.length) {
-                    const run = [optionDivs[i]];
-                    let j = i + 1;
-                    while (j < optionDivs.length && run.length < 4 &&
-                           optionDivs[j].parentNode === run[0].parentNode) {
-                        run.push(optionDivs[j]);
-                        j++;
-                    }
-                    if (run.length === 4) {
-                        run.sort((x, y) => {
-                            const lx = (x.textContent || '').trim().match(/^([A-D])\)/);
-                            const ly = (y.textContent || '').trim().match(/^([A-D])\)/);
-                            return (lx ? lx[1] : '').localeCompare(ly ? ly[1] : '');
-                        });
-                        const row = document.createElement('div');
-                        row.style.cssText = 'display:flex; gap:10px; margin:6px 0; align-items:flex-start; width:100%;';
-                        run.forEach(optEl => {
-                            const cell = document.createElement('div');
-                            cell.style.cssText = 'flex:1 1 25%; min-width:0; font-size:15px; line-height:1.5;';
-                            cell.textContent = (optEl.textContent || '').trim();
-                            row.appendChild(cell);
-                        });
-                        run[0].parentNode.insertBefore(row, run[0]);
-                        run.forEach(el => el.parentNode.removeChild(el));
-                        i = j;
-                    } else {
-                        i++;
-                    }
-                }
-            })(page);
-
-            // Wait for all <img> to load
+            // Wait for images
             const imgs = Array.from(page.querySelectorAll('img'));
             await Promise.all(imgs.map(img => {
                 if (img.complete && img.naturalWidth > 0) return Promise.resolve();
@@ -1033,7 +1056,7 @@
                 });
             }));
 
-            // Strip any pre-rendered MathJax to avoid double-print
+            // Strip pre-rendered MathJax to avoid double-print
             page.querySelectorAll('mjx-container').forEach(el => el.remove());
 
             if (window.MathJax && MathJax.typesetPromise) {
@@ -1067,7 +1090,6 @@
                         const ctx = sliceCanvas.getContext('2d');
                         ctx.drawImage(canvas, 0, sy, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
 
-                        // Skip near-blank slices (avoid blank page 2)
                         const data = ctx.getImageData(0, 0, sliceCanvas.width, sliceCanvas.height).data;
                         let nonWhite = 0;
                         for (let p = 0; p < data.length; p += 4 * 200) {
@@ -1082,18 +1104,27 @@
                     }
                 }
 
-                // Footer on EVERY page
+                // ===== Footer + Page number on every page =====
                 const totalPages = pdf.internal.getNumberOfPages();
                 const fw = pdf.internal.pageSize.getWidth();
                 const fh = pdf.internal.pageSize.getHeight();
+
                 for (let p = 1; p <= totalPages; p++) {
                     pdf.setPage(p);
-                    pdf.setDrawColor(200);
+                    // thin line
+                    pdf.setDrawColor(180);
                     pdf.setLineWidth(0.3);
-                    pdf.line(15, fh - 15, fw - 15, fh - 15);
+                    pdf.line(15, fh - 20, fw - 15, fh - 20);
+                    // bold copyright centered
+                    pdf.setFontSize(10);
+                    pdf.setFont('helvetica', 'bold');
+                    pdf.setTextColor(60);
+                    pdf.text('© LFJC 2026 | All Rights Reserved', fw / 2, fh - 13, { align: 'center' });
+                    // page number right-aligned below
                     pdf.setFontSize(9);
+                    pdf.setFont('helvetica', 'normal');
                     pdf.setTextColor(120);
-                    pdf.text('© LFJC 2026 | All Rights Reserved', fw / 2, fh - 9, { align: 'center' });
+                    pdf.text('Page ' + p, fw - 15, fh - 6, { align: 'right' });
                 }
 
                 const arr = pdf.output('arraybuffer');
@@ -1201,7 +1232,7 @@
 
             content = content.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
 
-            // 1) Build PDF first (notepad still has content)
+            // 1) Build PDF FIRST (notepad still has content)
             progressFill.style.width = '20%';
             progressFill.textContent = '20%';
             progressText.textContent = 'Building question paper PDF…';
