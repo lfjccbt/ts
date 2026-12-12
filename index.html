@@ -866,7 +866,7 @@
                 color: #000; box-sizing: border-box; z-index: 1;
             `;
 
-            // Header — college name + (subtitle | date) on one line
+            // Header
             const head = document.createElement('div');
             head.style.cssText = 'position:relative;z-index:2;text-align:center;border-bottom:3px double #000;padding-bottom:10px;margin-bottom:16px;';
             head.innerHTML = `
@@ -878,13 +878,12 @@
             `;
             page.appendChild(head);
 
-            // Body — tight, question-aware layout
+            // Body
             const body = document.createElement('div');
             body.style.cssText = 'position:relative;z-index:2;font-size:15px;line-height:1.45;white-space:pre-wrap;';
 
             const srcRoot = document.getElementById('typedRichNotepad');
 
-            // Convert notepad DOM into blocks keyed by Q#: — tight spacing
             const blocks = [];
             let currentBlock = { qLabel: '', lines: [] };
 
@@ -901,9 +900,7 @@
             const detectQStart = (txt) => {
                 const m = (txt || '').match(/^\s*Q\s*(\d+)\s*[:.\)]/i);
                 if (m) {
-                    if (currentBlock.qLabel || currentBlock.lines.length) {
-                        blocks.push(currentBlock);
-                    }
+                    if (currentBlock.qLabel || currentBlock.lines.length) blocks.push(currentBlock);
                     currentBlock = { qLabel: m[0].trim(), lines: [] };
                     const rest = txt.slice(m[0].length).trim();
                     if (rest) currentBlock.lines.push({ type: 'text', text: rest });
@@ -948,11 +945,9 @@
             };
 
             walk(srcRoot);
-
             if (currentBlock.qLabel || currentBlock.lines.length) blocks.push(currentBlock);
             if (blocks.length === 0) blocks.push({ qLabel: '', lines: currentBlock.lines });
 
-            // Render blocks tightly with adaptive option packing
             blocks.forEach(blk => {
                 const wrap = document.createElement('div');
                 wrap.style.cssText = 'margin: 0 0 10px 0;';
@@ -967,48 +962,39 @@
                 const frag = document.createDocumentFragment();
                 let optionBuffer = [];
 
-                // Measure helper — returns true if all options fit in `perRow` at 15px Times
                 const measureFits = (opts, perRow) => {
                     const testWrap = document.createElement('div');
                     testWrap.style.cssText = 'position:absolute;left:-99999px;top:0;font-family:"Times New Roman",serif;font-size:15px;';
-                    const usableWidth = 794 - 60 * 2; // page width minus padding
+                    const usableWidth = 794 - 60 * 2;
                     const cellW = (usableWidth - 10 * (perRow - 1)) / perRow;
                     let fits = true;
                     opts.forEach(t => {
                         const span = document.createElement('span');
                         span.textContent = t;
                         testWrap.appendChild(span);
-                        const w = span.getBoundingClientRect().width;
-                        if (w > cellW) fits = false;
                     });
                     document.body.appendChild(testWrap);
-                    // Re-measure after layout
-                    let fits2 = true;
-                    const spans = testWrap.querySelectorAll('span');
-                    spans.forEach(s => {
-                        if (s.getBoundingClientRect().width > cellW) fits2 = false;
+                    testWrap.querySelectorAll('span').forEach(s => {
+                        if (s.getBoundingClientRect().width > cellW) fits = false;
                     });
                     document.body.removeChild(testWrap);
-                    return fits && fits2;
+                    return fits;
                 };
 
                 const flushOptions = () => {
                     if (optionBuffer.length === 0) return;
-                    // sort A→B→C→D
                     optionBuffer.sort((x, y) => {
                         const lx = (x || '').trim().match(/^([A-D])\)/);
                         const ly = (y || '').trim().match(/^([A-D])\)/);
                         return (lx ? lx[1] : '').localeCompare(ly ? ly[1] : '');
                     });
 
-                    // Choose best per-row: 4 → 2 → 1
                     let perRow = 4;
                     if (!measureFits(optionBuffer, 4)) {
                         perRow = 2;
                         if (!measureFits(optionBuffer, 2)) perRow = 1;
                     }
 
-                    // Render in rows
                     for (let i = 0; i < optionBuffer.length; i += perRow) {
                         const rowItems = optionBuffer.slice(i, i + perRow);
                         const row = document.createElement('div');
@@ -1019,7 +1005,6 @@
                             cell.textContent = t;
                             row.appendChild(cell);
                         });
-                        // pad with empty cells so alignment is right
                         for (let k = rowItems.length; k < perRow; k++) {
                             const pad = document.createElement('div');
                             pad.style.cssText = `flex: 0 0 calc(${100 / perRow}% - ${10 * (perRow - 1) / perRow}px);`;
@@ -1083,7 +1068,6 @@
 
             document.body.appendChild(page);
 
-            // Wait for images
             const imgs = Array.from(page.querySelectorAll('img'));
             await Promise.all(imgs.map(img => {
                 if (img.complete && img.naturalWidth > 0) return Promise.resolve();
@@ -1140,7 +1124,7 @@
                     }
                 }
 
-                // Footer + Page number per page
+                // Footer + Page number — on same line: copyright centered, Page X right
                 const totalPages = pdf.internal.getNumberOfPages();
                 const fw = pdf.internal.pageSize.getWidth();
                 const fh = pdf.internal.pageSize.getHeight();
@@ -1149,15 +1133,17 @@
                     pdf.setPage(p);
                     pdf.setDrawColor(180);
                     pdf.setLineWidth(0.3);
-                    pdf.line(15, fh - 20, fw - 15, fh - 20);
+                    pdf.line(15, fh - 16, fw - 15, fh - 16);
+
                     pdf.setFontSize(10);
                     pdf.setFont('helvetica', 'bold');
                     pdf.setTextColor(60);
-                    pdf.text('© LFJC 2026 | All Rights Reserved', fw / 2, fh - 13, { align: 'center' });
+                    pdf.text('© LFJC 2026 | All Rights Reserved', fw / 2, fh - 9, { align: 'center' });
+
                     pdf.setFontSize(9);
                     pdf.setFont('helvetica', 'normal');
                     pdf.setTextColor(120);
-                    pdf.text('Page ' + p, fw - 15, fh - 6, { align: 'right' });
+                    pdf.text('Page ' + p, fw - 15, fh - 9, { align: 'right' });
                 }
 
                 const arr = pdf.output('arraybuffer');
@@ -1280,6 +1266,32 @@
                 console.warn('PDF build failed (upload continues):', e);
             }
 
+            // Local PDF download (in addition to Drive save)
+            if (pdfBase64) {
+                try {
+                    const subtitle = (document.getElementById('paperSubtitle').value || 'Question Paper').trim();
+                    const selectedDate = document.getElementById('selectedDate').value;
+                    const [year, month, day] = selectedDate.split('-');
+                    const filenameDate = `${day}-${month}-${year.slice(-2)}`;
+                    const safeSubtitle = subtitle.replace(/[\\/:*?"<>|]+/g, '-');
+                    const localFilename = `${safeSubtitle}_${selectedClass}_${filenameDate}.pdf`;
+
+                    const byteArray = Uint8Array.from(atob(pdfBase64), c => c.charCodeAt(0));
+                    const blob = new Blob([byteArray], { type: 'application/pdf' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = localFilename;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    setTimeout(() => URL.revokeObjectURL(url), 3000);
+                    console.log('Local PDF download triggered:', localFilename);
+                } catch (e) {
+                    console.warn('Local PDF download failed:', e);
+                }
+            }
+
             progressFill.style.width = '50%';
             progressFill.textContent = '50%';
             progressText.textContent = 'Uploading questions.txt…';
@@ -1292,7 +1304,7 @@
 
             const owner = getOrgForClass(selectedClass);
             showAcknowledgement('Questions Uploaded!',
-                `✅ Questions uploaded to\n${owner}/${classFolder}/questions.txt\n\n🔄 Exam will update in 1-2 minutes\n\n📄 Question paper PDF is being saved to Drive in the background.`, true);
+                `✅ Questions uploaded to\n${owner}/${classFolder}/questions.txt\n\n📄 Question paper PDF downloaded locally and being saved to Drive.`, true);
 
             document.getElementById('typedRichNotepad').innerHTML = '';
             imageCounter = 0;
@@ -1302,16 +1314,19 @@
             if (pdfBase64) {
                 (async () => {
                     try {
+                        const subtitle = (document.getElementById('paperSubtitle').value || 'Question Paper').trim();
                         const selectedDate = document.getElementById('selectedDate').value;
                         const [year, month, day] = selectedDate.split('-');
                         const filenameDate = `${day}-${month}-${year.slice(-2)}`;
+                        const safeSubtitle = subtitle.replace(/[\\/:*?"<>|]+/g, '-');
+                        const pdfFilename = `${safeSubtitle}_${selectedClass}_${filenameDate}.pdf`;
 
                         const res = await fetch(BACKUP_URL, {
                             method: 'POST',
                             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                             body: JSON.stringify({
                                 pdfBase64: pdfBase64,
-                                pdfFilename: `${(document.getElementById('paperSubtitle').value || 'Question Paper').trim().replace(/[\\/:*?"<>|]+/g, '-')}_${selectedClass}_${filenameDate}.pdf`,
+                                pdfFilename: pdfFilename,
                                 folderId: BACKUP_FOLDER_ID,
                                 kind: 'question-paper'
                             }),
