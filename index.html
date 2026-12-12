@@ -871,10 +871,10 @@
             head.style.cssText = 'position:relative;z-index:2;text-align:center;border-bottom:3px double #000;padding-bottom:10px;margin-bottom:16px;';
             head.innerHTML = `
                 <div style="font-size:24px;font-weight:700;letter-spacing:1px;">LITTLE FLOWER JUNIOR COLLEGE, HYD-39</div>
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">
-                    <div style="font-size:14px;text-align:left;">${escapeHtmlPdf(subtitle)}</div>
-                    <div style="font-size:13px;color:#333;text-align:right;">Date: ${dateStr}</div>
-                </div>
+                <div style="position:relative;margin-top:6px;height:20px;">
+    <div style="position:absolute;left:0;right:0;text-align:center;font-size:14px;">${escapeHtmlPdf(subtitle)}</div>
+    <div style="position:absolute;right:0;top:0;font-size:13px;color:#333;">Date: ${dateStr}</div>
+</div>
             `;
             page.appendChild(head);
 
@@ -1078,6 +1078,7 @@
                 const token = imgEl.dataset.bakeToken;
                 const dataUrl = await window['__pdfImg_' + token];
                 if (dataUrl) {
+                    imgEl.removeAttribute('crossorigin'); 
                     imgEl.src = dataUrl;
                     await new Promise(r => {
                         if (imgEl.complete) return r();
