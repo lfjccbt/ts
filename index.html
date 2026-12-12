@@ -1073,20 +1073,20 @@
 
             page.appendChild(body);
              // --- Canvas-bake every image so html2canvas doesn't skip CORS ---
-            const allPdfImgs = Array.from(page.querySelectorAll('img[data-bake-token]'));
-            await Promise.all(allPdfImgs.map(async (imgEl) => {
-                const token = imgEl.dataset.bakeToken;
-                const dataUrl = await window['__pdfImg_' + token];
-                if (dataUrl) {
-                    imgEl.removeAttribute('crossorigin'); 
-                    imgEl.src = dataUrl;
-                    await new Promise(r => {
-                        if (imgEl.complete) return r();
-                        imgEl.onload = r;
-                        imgEl.onerror = r;
-                    });
-                }
-            }));
+           const allPdfImgs = Array.from(page.querySelectorAll('img[data-bake-token]'));
+await Promise.all(allPdfImgs.map(async (imgEl) => {
+    const token = imgEl.dataset.bakeToken;
+    const dataUrl = await window['__pdfImg_' + token];
+    if (dataUrl) {
+        imgEl.removeAttribute('crossorigin');   // ← ADD THIS LINE
+        imgEl.src = dataUrl;
+        await new Promise(r => {
+            if (imgEl.complete) return r();
+            imgEl.onload = r;
+            imgEl.onerror = r;
+        });
+    }
+}));
             // Watermark ON TOP
             const wm = document.createElement('div');
             wm.textContent = 'LFJC';
