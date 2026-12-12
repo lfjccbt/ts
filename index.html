@@ -280,7 +280,7 @@
             "1D": "1D", "1M": "1M", "1N": "1N", "1E": "1E",
             "2D": "SAI1", "2M": "2M", "2N": "2N", "2E": "2E"
         };
-        const BACKUP_URL ='https://script.google.com/macros/s/AKfycbw2HbLLvrYkqpD-5a71HOpxbMycgp5_shMl_bC9S-bcFUcKKMnEmRn8Bngs7q-x19LG/exec';
+        const BACKUP_URL = 'https://script.google.com/macros/s/AKfycbyjw5usyLul2MvdOvApUvKKcvet_QIbnrzgx1N3IwL5Or402QBIU_XN1Js6nf27eRib/exec';
         const BACKUP_FOLDER_ID = '1C1D-oIuQew4br-EmGH3NbPfxOsQRtjIO';
 
         // ========== STATE ==========
@@ -845,195 +845,267 @@
         }
 
         // ========== PDF BUILDER ==========
-       async function buildQuestionPaperPDFBase64() {
-    const content = serializeRichNotepad();
-    if (!content.trim()) throw new Error('Nothing to export');
+        async function buildQuestionPaperPDFBase64() {
+            const content = serializeRichNotepad();
+            if (!content.trim()) throw new Error('Nothing to export');
 
-    const page = document.createElement('div');
-    page.style.cssText = `
-        position: fixed; left: -99999px; top: 0;
-        width: 794px; min-height: 1123px; padding: 60px;
-        background: #ffffff; font-family: 'Times New Roman', serif;
-        color: #000; box-sizing: border-box; z-index: 1;
-    `;
+            const page = document.createElement('div');
+            page.style.cssText = `
+                position: fixed; left: -99999px; top: 0;
+                width: 794px; min-height: 1123px; padding: 60px 60px 90px 60px;
+                background: #ffffff; font-family: 'Times New Roman', serif;
+                color: #000; box-sizing: border-box; z-index: 1;
+            `;
 
-    // Watermark
-    const wm = document.createElement('div');
-    wm.textContent = 'LFJC';
-    wm.style.cssText = `
-        position: absolute; top: 50%; left: 50%;
-        transform: translate(-50%, -50%) rotate(-45deg);
-        font-size: 220px; font-weight: 900;
-        color: rgba(0, 0, 0, 0.06); letter-spacing: 20px;
-        pointer-events: none; z-index: 0; white-space: nowrap; user-select: none;
-    `;
-    page.appendChild(wm);
+            // Page background watermark
+            const wm = document.createElement('div');
+            wm.textContent = 'LFJC';
+            wm.style.cssText = `
+                position: absolute; top: 50%; left: 50%;
+                transform: translate(-50%, -50%) rotate(-45deg);
+                font-size: 220px; font-weight: 900;
+                color: rgba(0, 0, 0, 0.06); letter-spacing: 20px;
+                pointer-events: none; z-index: 0; white-space: nowrap; user-select: none;
+            `;
+            page.appendChild(wm);
 
-    // Header
-    const head = document.createElement('div');
-    head.style.cssText = `position: relative; z-index: 1; text-align: center;
-                          border-bottom: 3px double #000; padding-bottom: 12px; margin-bottom: 30px;`;
-    head.innerHTML = `
-        <div style="font-size:24px;font-weight:700;letter-spacing:1px;">LITTLE FLOWER JUNIOR COLLEGE, HYD-39</div>
-        <div style="font-size:14px;margin-top:6px;">Question Paper — Class ${selectedClass}</div>
-        <div style="font-size:12px;margin-top:4px;color:#444;">
-            Date: ${formatDateForDisplay(document.getElementById('selectedDate').value)}
-        </div>
-    `;
-    page.appendChild(head);
+            // Header
+            const head = document.createElement('div');
+            head.style.cssText = `position: relative; z-index: 1; text-align: center;
+                                  border-bottom: 3px double #000; padding-bottom: 12px; margin-bottom: 30px;`;
+            head.innerHTML = `
+                <div style="font-size:24px;font-weight:700;letter-spacing:1px;">LITTLE FLOWER JUNIOR COLLEGE, HYD-39</div>
+                <div style="font-size:14px;margin-top:6px;">Question Paper — Class ${selectedClass}</div>
+                <div style="font-size:12px;margin-top:4px;color:#444;">
+                    Date: ${formatDateForDisplay(document.getElementById('selectedDate').value)}
+                </div>
+            `;
+            page.appendChild(head);
 
-    // Body — rebuilt from the notepad, but math chips become fresh LaTeX spans (not already-rendered)
-    const body = document.createElement('div');
-    body.style.cssText = 'position:relative;z-index:1;font-size:15px;line-height:1.9;white-space:pre-wrap;';
+            // Body
+            const body = document.createElement('div');
+            body.style.cssText = 'position:relative;z-index:1;font-size:15px;line-height:1.9;white-space:pre-wrap;';
 
-    const srcRoot = document.getElementById('typedRichNotepad');
-    const buildBody = (node, target) => {
-        node.childNodes.forEach(child => {
-            if (child.nodeType === 3) {
-                target.appendChild(document.createTextNode(child.textContent));
-                return;
-            }
-            if (child.nodeType !== 1) return;
+            const srcRoot = document.getElementById('typedRichNotepad');
 
-            if (child.classList && child.classList.contains('math-chip')) {
-                const span = document.createElement('span');
-                span.textContent = `\\( ${child.dataset.latex} \\)`;
-                target.appendChild(span);
-                return;
-            }
-            if (child.tagName === 'IMG') {
-                const img = document.createElement('img');
-                img.crossOrigin = 'anonymous';
-                img.src = child.dataset.rawUrl || child.src;
-                img.style.cssText = 'max-width:100%;max-height:300px;display:block;margin:10px auto;';
-                target.appendChild(img);
-                return;
-            }
-            if (child.tagName === 'BR') {
-                target.appendChild(document.createElement('br'));
-                return;
-            }
-            const isBlock = /^(DIV|P|LI)$/.test(child.tagName);
-            if (isBlock) {
-                const div = document.createElement('div');
-                target.appendChild(div);
-                buildBody(child, div);
-            } else {
-                buildBody(child, target);
-            }
-        });
-    };
-    buildBody(srcRoot, body);
-    page.appendChild(body);
+            const buildBody = (node, target) => {
+                node.childNodes.forEach(child => {
+                    if (child.nodeType === 3) {
+                        target.appendChild(document.createTextNode(child.textContent));
+                        return;
+                    }
+                    if (child.nodeType !== 1) return;
 
-    // Footer
-    const foot = document.createElement('div');
-    foot.style.cssText = `position: relative; z-index: 1; text-align:center; font-size:11px; color:#666;
-                          margin-top: 40px; border-top: 1px solid #ccc; padding-top: 10px;`;
-    foot.textContent = '© LFJC 2026 | All Rights Reserved';
-    page.appendChild(foot);
+                    // Math chip → raw LaTeX (rendered once, later)
+                    if (child.classList && child.classList.contains('math-chip')) {
+                        const span = document.createElement('span');
+                        span.textContent = `\\( ${child.dataset.latex} \\)`;
+                        target.appendChild(span);
+                        return;
+                    }
 
-    document.body.appendChild(page);
+                    // Image → canvas with LFJC watermark BAKED into pixels
+                    if (child.tagName === 'IMG') {
+                        const srcUrl = child.dataset.rawUrl || child.src;
+                        const wrap = document.createElement('div');
+                        wrap.style.cssText = 'display:block; margin:10px auto; text-align:center;';
 
-    // Wait for images
-    const imgs = Array.from(page.querySelectorAll('img'));
-    await Promise.all(imgs.map(img => {
-        if (img.complete && img.naturalWidth > 0) return Promise.resolve();
-        return new Promise(resolve => {
-            img.onload = () => resolve();
-            img.onerror = () => resolve();
-        });
-    }));
-// ▼▼▼ INSERT THE PACKING BLOCK HERE ▼▼▼
-    (function packOptions(page) {
-        const root = page.querySelector('div[style*="white-space:pre-wrap"]') || page;
-        const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
-        const optionDivs = [];
-        let n;
-        while (n = walker.nextNode()) {
-            if (n.tagName === 'DIV' && /^\s*[A-D]\)/.test(n.textContent || '')) {
-                optionDivs.push(n);
-            }
-        }
-        let i = 0;
-        while (i < optionDivs.length) {
-            const a = optionDivs[i];
-            if (!/^\s*A\)/.test(a.textContent || '')) { i++; continue; }
-            const b = optionDivs[i+1], c = optionDivs[i+2], d = optionDivs[i+3];
-            if (b && c && d &&
-                /^\s*B\)/.test(b.textContent) &&
-                /^\s*C\)/.test(c.textContent) &&
-                /^\s*D\)/.test(d.textContent) &&
-                a.parentNode === b.parentNode &&
-                b.parentNode === c.parentNode &&
-                c.parentNode === d.parentNode) {
+                        const canvas = document.createElement('canvas');
+                        canvas.style.cssText = 'display:inline-block; max-width:100%;';
+                        wrap.appendChild(canvas);
+                        target.appendChild(wrap);
 
-                const row = document.createElement('div');
-                row.style.cssText = 'display:flex; gap:10px; margin:6px 0; align-items:flex-start; width:100%;';
-                [a, b, c, d].forEach(optEl => {
-                    const cell = document.createElement('div');
-                    cell.style.cssText = 'flex:1 1 25%; min-width:0; font-size:15px; line-height:1.5;';
-                    cell.textContent = (optEl.textContent || '').trim();
-                    row.appendChild(cell);
+                        const img = new Image();
+                        img.crossOrigin = 'anonymous';
+                        img.onload = () => {
+                            const maxW = 660;
+                            const scale = Math.min(1, maxW / img.naturalWidth);
+                            const w = Math.round(img.naturalWidth * scale);
+                            const h = Math.round(img.naturalHeight * scale);
+                            canvas.width = w;
+                            canvas.height = h;
+                            const ctx = canvas.getContext('2d');
+                            ctx.drawImage(img, 0, 0, w, h);
+
+                            // Bake LFJC diagonal watermark
+                            ctx.save();
+                            ctx.translate(w / 2, h / 2);
+                            ctx.rotate(-Math.PI / 4);
+                            const fontSize = Math.max(40, Math.round(Math.min(w, h) * 0.22));
+                            ctx.font = `900 ${fontSize}px Arial, sans-serif`;
+                            ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+                            ctx.textAlign = 'center';
+                            ctx.textBaseline = 'middle';
+                            ctx.fillText('LFJC', 0, 0);
+                            ctx.restore();
+
+                            // Replace canvas with an <img> so html2canvas renders it
+                            const finalImg = document.createElement('img');
+                            finalImg.src = canvas.toDataURL('image/png');
+                            finalImg.style.cssText = 'display:inline-block; max-width:100%;';
+                            wrap.replaceChild(finalImg, canvas);
+                        };
+                        img.onerror = () => {
+                            const plain = document.createElement('img');
+                            plain.crossOrigin = 'anonymous';
+                            plain.src = srcUrl;
+                            plain.style.cssText = 'display:block; margin:10px auto; max-width:100%; max-height:300px;';
+                            wrap.replaceChild(plain, canvas);
+                        };
+                        img.src = srcUrl;
+                        return;
+                    }
+
+                    if (child.tagName === 'BR') {
+                        target.appendChild(document.createElement('br'));
+                        return;
+                    }
+
+                    const isBlock = /^(DIV|P|LI)$/.test(child.tagName);
+                    if (isBlock) {
+                        const div = document.createElement('div');
+                        target.appendChild(div);
+                        buildBody(child, div);
+                    } else {
+                        buildBody(child, target);
+                    }
                 });
-                a.parentNode.insertBefore(row, a);
-                [a, b, c, d].forEach(el => el.parentNode.removeChild(el));
-                i += 4;
-            } else {
-                i++;
+            };
+
+            buildBody(srcRoot, body);
+            page.appendChild(body);
+
+            document.body.appendChild(page);
+
+            // Let canvas-baked images finish
+            await new Promise(r => setTimeout(r, 800));
+
+            // Pack A/B/C/D options → one row, sorted A→B→C→D
+            (function packOptions(page) {
+                const root = page.querySelector('div[style*="white-space:pre-wrap"]') || page;
+                const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+                const optionDivs = [];
+                let n;
+                while (n = walker.nextNode()) {
+                    if (n.tagName === 'DIV' && /^\s*[A-D]\)/.test(n.textContent || '')) {
+                        optionDivs.push(n);
+                    }
+                }
+                let i = 0;
+                while (i < optionDivs.length) {
+                    const run = [optionDivs[i]];
+                    let j = i + 1;
+                    while (j < optionDivs.length && run.length < 4 &&
+                           optionDivs[j].parentNode === run[0].parentNode) {
+                        run.push(optionDivs[j]);
+                        j++;
+                    }
+                    if (run.length === 4) {
+                        run.sort((x, y) => {
+                            const lx = (x.textContent || '').trim().match(/^([A-D])\)/);
+                            const ly = (y.textContent || '').trim().match(/^([A-D])\)/);
+                            return (lx ? lx[1] : '').localeCompare(ly ? ly[1] : '');
+                        });
+                        const row = document.createElement('div');
+                        row.style.cssText = 'display:flex; gap:10px; margin:6px 0; align-items:flex-start; width:100%;';
+                        run.forEach(optEl => {
+                            const cell = document.createElement('div');
+                            cell.style.cssText = 'flex:1 1 25%; min-width:0; font-size:15px; line-height:1.5;';
+                            cell.textContent = (optEl.textContent || '').trim();
+                            row.appendChild(cell);
+                        });
+                        run[0].parentNode.insertBefore(row, run[0]);
+                        run.forEach(el => el.parentNode.removeChild(el));
+                        i = j;
+                    } else {
+                        i++;
+                    }
+                }
+            })(page);
+
+            // Wait for all <img> to load
+            const imgs = Array.from(page.querySelectorAll('img'));
+            await Promise.all(imgs.map(img => {
+                if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+                return new Promise(resolve => {
+                    img.onload = () => resolve();
+                    img.onerror = () => resolve();
+                });
+            }));
+
+            // Strip any pre-rendered MathJax to avoid double-print
+            page.querySelectorAll('mjx-container').forEach(el => el.remove());
+
+            if (window.MathJax && MathJax.typesetPromise) {
+                try { await MathJax.typesetPromise([page]); } catch (e) {}
             }
-        }
-    })(page);
-    // ▲▲▲ END PACKING BLOCK ▲▲▲
-                   
-    // Render math ONCE in the fresh page (no pre-rendered layer, no overlap)
-    if (window.MathJax && MathJax.typesetPromise) {
-        try { await MathJax.typesetPromise([page]); } catch (e) {}
-    }
 
-    let pdfBase64 = null;
-    try {
-        const canvas = await html2canvas(page, {
-            scale: 2, useCORS: true, allowTaint: false,
-            backgroundColor: '#ffffff', logging: false, imageTimeout: 15000
-        });
-        const imgData = canvas.toDataURL('image/jpeg', 0.92);
+            let pdfBase64 = null;
+            try {
+                const canvas = await html2canvas(page, {
+                    scale: 2, useCORS: true, allowTaint: false,
+                    backgroundColor: '#ffffff', logging: false, imageTimeout: 15000
+                });
+                const imgData = canvas.toDataURL('image/jpeg', 0.92);
 
-        const { jsPDF } = window.jspdf;
-        const pdf = new jsPDF('p', 'mm', 'a4');
-        const pageW = pdf.internal.pageSize.getWidth();
-        const pageH = pdf.internal.pageSize.getHeight();
-        const imgH = (canvas.height * pageW) / canvas.width;
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF('p', 'mm', 'a4');
+                const pageW = pdf.internal.pageSize.getWidth();
+                const pageH = pdf.internal.pageSize.getHeight();
+                const imgH = (canvas.height * pageW) / canvas.width;
 
-        if (imgH <= pageH) {
-            pdf.addImage(imgData, 'JPEG', 0, 0, pageW, imgH);
-        } else {
-            const pageHeightPx = Math.floor(canvas.width * (pageH / pageW));
-            let sy = 0;
-            while (sy < canvas.height) {
-                const sliceH = Math.min(pageHeightPx, canvas.height - sy);
-                const sliceCanvas = document.createElement('canvas');
-                sliceCanvas.width = canvas.width;
-                sliceCanvas.height = sliceH;
-                const ctx = sliceCanvas.getContext('2d');
-                ctx.drawImage(canvas, 0, sy, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
-                const sliceImg = sliceCanvas.toDataURL('image/jpeg', 0.92);
-                if (sy > 0) pdf.addPage();
-                pdf.addImage(sliceImg, 'JPEG', 0, 0, pageW, (sliceH * pageW) / canvas.width);
-                sy += sliceH;
+                if (imgH <= pageH) {
+                    pdf.addImage(imgData, 'JPEG', 0, 0, pageW, imgH);
+                } else {
+                    const pageHeightPx = Math.floor(canvas.width * (pageH / pageW));
+                    let sy = 0;
+                    while (sy < canvas.height) {
+                        const sliceH = Math.min(pageHeightPx, canvas.height - sy);
+                        const sliceCanvas = document.createElement('canvas');
+                        sliceCanvas.width = canvas.width;
+                        sliceCanvas.height = sliceH;
+                        const ctx = sliceCanvas.getContext('2d');
+                        ctx.drawImage(canvas, 0, sy, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
+
+                        // Skip near-blank slices (avoid blank page 2)
+                        const data = ctx.getImageData(0, 0, sliceCanvas.width, sliceCanvas.height).data;
+                        let nonWhite = 0;
+                        for (let p = 0; p < data.length; p += 4 * 200) {
+                            if (data[p] < 250 || data[p+1] < 250 || data[p+2] < 250) nonWhite++;
+                        }
+                        if (nonWhite < 10) { sy += sliceH; continue; }
+
+                        const sliceImg = sliceCanvas.toDataURL('image/jpeg', 0.92);
+                        if (sy > 0) pdf.addPage();
+                        pdf.addImage(sliceImg, 'JPEG', 0, 0, pageW, (sliceH * pageW) / canvas.width);
+                        sy += sliceH;
+                    }
+                }
+
+                // Footer on EVERY page
+                const totalPages = pdf.internal.getNumberOfPages();
+                const fw = pdf.internal.pageSize.getWidth();
+                const fh = pdf.internal.pageSize.getHeight();
+                for (let p = 1; p <= totalPages; p++) {
+                    pdf.setPage(p);
+                    pdf.setDrawColor(200);
+                    pdf.setLineWidth(0.3);
+                    pdf.line(15, fh - 15, fw - 15, fh - 15);
+                    pdf.setFontSize(9);
+                    pdf.setTextColor(120);
+                    pdf.text('© LFJC 2026 | All Rights Reserved', fw / 2, fh - 9, { align: 'center' });
+                }
+
+                const arr = pdf.output('arraybuffer');
+                const bytes = new Uint8Array(arr);
+                let binary = '';
+                for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+                pdfBase64 = btoa(binary);
+            } finally {
+                document.body.removeChild(page);
             }
+            return pdfBase64;
         }
-
-        const arr = pdf.output('arraybuffer');
-        const bytes = new Uint8Array(arr);
-        let binary = '';
-        for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-        pdfBase64 = btoa(binary);
-    } finally {
-        document.body.removeChild(page);
-    }
-    return pdfBase64;
-}
 
         // ========== ACK ==========
         function showAcknowledgement(title, message, isSuccess) {
@@ -1123,72 +1195,72 @@
             updateUploadButton();
         }
 
-        // ===== TYPED QUESTIONS: upload questions.txt FIRST, then PDF to Drive in background =====
-       async function uploadTypedQuestions(progressFill, progressText, classFolder) {
-    let content = serializeRichNotepad();
-    if (content.length === 0) throw new Error('No typed questions to upload');
+        async function uploadTypedQuestions(progressFill, progressText, classFolder) {
+            let content = serializeRichNotepad();
+            if (content.length === 0) throw new Error('No typed questions to upload');
 
-    content = content.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
+            content = content.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
 
-    // 1) Build the PDF FIRST (notepad still has content)
-    progressFill.style.width = '20%';
-    progressFill.textContent = '20%';
-    progressText.textContent = 'Building question paper PDF…';
+            // 1) Build PDF first (notepad still has content)
+            progressFill.style.width = '20%';
+            progressFill.textContent = '20%';
+            progressText.textContent = 'Building question paper PDF…';
 
-    let pdfBase64 = null;
-    try {
-        pdfBase64 = await buildQuestionPaperPDFBase64();
-    } catch (e) {
-        console.warn('PDF build failed (upload continues):', e);
-    }
-
-    // 2) Upload questions.txt to GitHub
-    progressFill.style.width = '50%';
-    progressFill.textContent = '50%';
-    progressText.textContent = 'Uploading questions.txt…';
-
-    const base64Content = await textToBase64(content);
-    await uploadToClassFolder(classFolder, 'questions.txt', base64Content);
-
-    progressFill.style.width = '100%';
-    progressFill.textContent = '100%';
-
-    const owner = getOrgForClass(selectedClass);
-    showAcknowledgement('Questions Uploaded!',
-        `✅ Questions uploaded to\n${owner}/${classFolder}/questions.txt\n\n🔄 Exam will update in 1-2 minutes\n\n📄 Question paper PDF is being saved to Drive in the background.`, true);
-
-    // 3) Clear notepad (safe now — PDF already built)
-    document.getElementById('typedRichNotepad').innerHTML = '';
-    imageCounter = 0;
-    updateTypedQuestionCount();
-    updateUploadButton();
-
-    // 4) Send PDF to Drive
-    if (pdfBase64) {
-        (async () => {
+            let pdfBase64 = null;
             try {
-                const selectedDate = document.getElementById('selectedDate').value;
-                const [year, month, day] = selectedDate.split('-');
-                const filenameDate = `${day}-${month}-${year.slice(-2)}`;
-
-                const res = await fetch(BACKUP_URL, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                    body: JSON.stringify({
-                        pdfBase64: pdfBase64,
-                        pdfFilename: `QPaper_${selectedClass}_${filenameDate}.pdf`,
-                        folderId: BACKUP_FOLDER_ID,
-                        kind: 'question-paper'
-                    }),
-                    redirect: 'follow'
-                });
-                console.log('Question paper PDF → Drive:', res.status, await res.text());
+                pdfBase64 = await buildQuestionPaperPDFBase64();
             } catch (e) {
-                console.warn('PDF to Drive failed:', e);
+                console.warn('PDF build failed (upload continues):', e);
             }
-        })();
-    }
-}
+
+            // 2) Upload questions.txt to GitHub
+            progressFill.style.width = '50%';
+            progressFill.textContent = '50%';
+            progressText.textContent = 'Uploading questions.txt…';
+
+            const base64Content = await textToBase64(content);
+            await uploadToClassFolder(classFolder, 'questions.txt', base64Content);
+
+            progressFill.style.width = '100%';
+            progressFill.textContent = '100%';
+
+            const owner = getOrgForClass(selectedClass);
+            showAcknowledgement('Questions Uploaded!',
+                `✅ Questions uploaded to\n${owner}/${classFolder}/questions.txt\n\n🔄 Exam will update in 1-2 minutes\n\n📄 Question paper PDF is being saved to Drive in the background.`, true);
+
+            // 3) Clear notepad
+            document.getElementById('typedRichNotepad').innerHTML = '';
+            imageCounter = 0;
+            updateTypedQuestionCount();
+            updateUploadButton();
+
+            // 4) Send PDF to Drive (overwrite if same name)
+            if (pdfBase64) {
+                (async () => {
+                    try {
+                        const selectedDate = document.getElementById('selectedDate').value;
+                        const [year, month, day] = selectedDate.split('-');
+                        const filenameDate = `${day}-${month}-${year.slice(-2)}`;
+
+                        const res = await fetch(BACKUP_URL, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                            body: JSON.stringify({
+                                pdfBase64: pdfBase64,
+                                pdfFilename: `QPaper_${selectedClass}_${filenameDate}.pdf`,
+                                folderId: BACKUP_FOLDER_ID,
+                                kind: 'question-paper'
+                            }),
+                            redirect: 'follow'
+                        });
+                        console.log('Question paper PDF → Drive:', res.status, await res.text());
+                    } catch (e) {
+                        console.warn('PDF to Drive failed:', e);
+                    }
+                })();
+            }
+        }
+
         async function uploadAnswerKey(progressFill, progressText, classFolder) {
             const textarea = document.getElementById('notepadContent');
             let content = textarea.value.trim();
