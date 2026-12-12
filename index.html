@@ -1311,7 +1311,7 @@
                             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                             body: JSON.stringify({
                                 pdfBase64: pdfBase64,
-                                pdfFilename: `QPaper_${selectedClass}_${filenameDate}.pdf`,
+                                pdfFilename: `${(document.getElementById('paperSubtitle').value || 'Question Paper').trim().replace(/[\\/:*?"<>|]+/g, '-')}_${selectedClass}_${filenameDate}.pdf`,
                                 folderId: BACKUP_FOLDER_ID,
                                 kind: 'question-paper'
                             }),
