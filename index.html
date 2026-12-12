@@ -944,7 +944,48 @@
             img.onerror = () => resolve();
         });
     }));
+// ▼▼▼ INSERT THE PACKING BLOCK HERE ▼▼▼
+    (function packOptions(page) {
+        const root = page.querySelector('div[style*="white-space:pre-wrap"]') || page;
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+        const optionDivs = [];
+        let n;
+        while (n = walker.nextNode()) {
+            if (n.tagName === 'DIV' && /^\s*[A-D]\)/.test(n.textContent || '')) {
+                optionDivs.push(n);
+            }
+        }
+        let i = 0;
+        while (i < optionDivs.length) {
+            const a = optionDivs[i];
+            if (!/^\s*A\)/.test(a.textContent || '')) { i++; continue; }
+            const b = optionDivs[i+1], c = optionDivs[i+2], d = optionDivs[i+3];
+            if (b && c && d &&
+                /^\s*B\)/.test(b.textContent) &&
+                /^\s*C\)/.test(c.textContent) &&
+                /^\s*D\)/.test(d.textContent) &&
+                a.parentNode === b.parentNode &&
+                b.parentNode === c.parentNode &&
+                c.parentNode === d.parentNode) {
 
+                const row = document.createElement('div');
+                row.style.cssText = 'display:flex; gap:10px; margin:6px 0; align-items:flex-start; width:100%;';
+                [a, b, c, d].forEach(optEl => {
+                    const cell = document.createElement('div');
+                    cell.style.cssText = 'flex:1 1 25%; min-width:0; font-size:15px; line-height:1.5;';
+                    cell.textContent = (optEl.textContent || '').trim();
+                    row.appendChild(cell);
+                });
+                a.parentNode.insertBefore(row, a);
+                [a, b, c, d].forEach(el => el.parentNode.removeChild(el));
+                i += 4;
+            } else {
+                i++;
+            }
+        }
+    })(page);
+    // ▲▲▲ END PACKING BLOCK ▲▲▲
+                   
     // Render math ONCE in the fresh page (no pre-rendered layer, no overlap)
     if (window.MathJax && MathJax.typesetPromise) {
         try { await MathJax.typesetPromise([page]); } catch (e) {}
