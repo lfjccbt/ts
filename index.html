@@ -925,9 +925,29 @@
                         return;
                     }
                     if (child.tagName === 'IMG') {
-                        currentBlock.lines.push({ type: 'img', src: child.dataset.rawUrl || child.src });
-                        return;
-                    }
+    const srcUrl = child.dataset.rawUrl || child.src;
+    const token = 'img_' + Math.random().toString(36).slice(2);
+    // Start canvas bake in parallel
+    window['__pdfImg_' + token] = (async () => {
+        return await new Promise(resolve => {
+            const im = new Image();
+            im.crossOrigin = 'anonymous';
+            im.onload = () => {
+                const maxW = 660;
+                const scale = Math.min(1, maxW / im.naturalWidth);
+                const c = document.createElement('canvas');
+                c.width = Math.round(im.naturalWidth * scale);
+                c.height = Math.round(im.naturalHeight * scale);
+                c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+                resolve(c.toDataURL('image/png'));
+            };
+            im.onerror = () => resolve(null);
+            im.src = srcUrl;
+        });
+    })();
+    currentBlock.lines.push({ type: 'img', src: srcUrl, token: token });
+    return;
+}
                     if (child.tagName === 'BR') {
                         currentBlock.lines.push({ type: 'br' });
                         return;
@@ -1032,13 +1052,14 @@
                         span.textContent = `\\( ${line.latex} \\)`;
                         frag.appendChild(span);
                     } else if (line.type === 'img') {
-                        flushOptions();
-                        const img = document.createElement('img');
-                        img.crossOrigin = 'anonymous';
-                        img.src = line.src;
-                        img.style.cssText = 'display:block; margin:6px auto; max-width:100%; max-height:300px;';
-                        frag.appendChild(img);
-                    } else if (line.type === 'br') {
+    flushOptions();
+    const img = document.createElement('img');
+    img.crossOrigin = 'anonymous';
+    img.src = line.src;
+    img.dataset.bakeToken = line.token;
+    img.style.cssText = 'display:block; margin:6px auto; max-width:100%; max-height:300px;';
+    frag.appendChild(img);
+}else if (line.type === 'br') {
                         if (!frag.lastChild || frag.lastChild.nodeName !== 'BR') {
                             frag.appendChild(document.createElement('br'));
                         }
@@ -1051,7 +1072,20 @@
             });
 
             page.appendChild(body);
-
+             // --- Canvas-bake every image so html2canvas doesn't skip CORS ---
+            const allPdfImgs = Array.from(page.querySelectorAll('img[data-bake-token]'));
+            await Promise.all(allPdfImgs.map(async (imgEl) => {
+                const token = imgEl.dataset.bakeToken;
+                const dataUrl = await window['__pdfImg_' + token];
+                if (dataUrl) {
+                    imgEl.src = dataUrl;
+                    await new Promise(r => {
+                        if (imgEl.complete) return r();
+                        imgEl.onload = r;
+                        imgEl.onerror = r;
+                    });
+                }
+            }));
             // Watermark ON TOP
             const wm = document.createElement('div');
             wm.textContent = 'LFJC';
