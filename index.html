@@ -684,7 +684,7 @@
                     await uploadToClassFolder(CLASS_REPO[selectedClass], `questions/${filename}`, base64);
 
                     const owner = getOrgForClass(selectedClass);
-                    const rawUrl = `https://raw.githubusercontent.com/${owner}/${CLASS_REPO[selectedClass]}/main/questions/${filename}`;
+                    const rawUrl = `https://media.githubusercontent.com/media/${owner}/${CLASS_REPO[selectedClass]}/main/questions/${filename}`;
 
                     const imgEl = document.createElement('img');
                     imgEl.src = rawUrl;
