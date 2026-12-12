@@ -1073,17 +1073,24 @@
 
             page.appendChild(body);
              // --- Canvas-bake every image so html2canvas doesn't skip CORS ---
-           const allPdfImgs = Array.from(page.querySelectorAll('img[data-bake-token]'));
+          const allPdfImgs = Array.from(page.querySelectorAll('img[data-bake-token]'));
 await Promise.all(allPdfImgs.map(async (imgEl) => {
     const token = imgEl.dataset.bakeToken;
     const dataUrl = await window['__pdfImg_' + token];
     if (dataUrl) {
-        imgEl.removeAttribute('crossorigin');   // ← ADD THIS LINE
-        imgEl.src = dataUrl;
+        // CRITICAL: replace the <img> entirely with a fresh one that has no crossorigin
+        const freshImg = document.createElement('img');
+        freshImg.src = dataUrl;
+        freshImg.style.cssText = imgEl.style.cssText;
+        freshImg.style.display = 'block';
+        freshImg.style.margin = '6px auto';
+        freshImg.style.maxWidth = '100%';
+        freshImg.style.maxHeight = '300px';
+        imgEl.parentNode.replaceChild(freshImg, imgEl);
         await new Promise(r => {
-            if (imgEl.complete) return r();
-            imgEl.onload = r;
-            imgEl.onerror = r;
+            if (freshImg.complete) return r();
+            freshImg.onload = r;
+            freshImg.onerror = r;
         });
     }
 }));
@@ -1121,7 +1128,7 @@ await Promise.all(allPdfImgs.map(async (imgEl) => {
             let pdfBase64 = null;
             try {
                 const canvas = await html2canvas(page, {
-                    scale: 2, useCORS: true, allowTaint: false,
+                    scale: 2, useCORS: true, allowTaint: true,
                     backgroundColor: '#ffffff', logging: false, imageTimeout: 15000
                 });
                 const imgData = canvas.toDataURL('image/jpeg', 0.92);
