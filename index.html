@@ -204,11 +204,6 @@
                 <div class="format-hint">Type normally — Enter makes a new line. Use ƒx to insert math at the cursor. Use 🖼 to insert an image (auto-named). On Upload, questions.txt goes to GitHub, and the question paper PDF is saved to Drive (background).</div>
 
                 <div style="padding:15px;">
-                    <label style="font-weight:600; color:#374151; font-size:14px; display:block; margin-bottom:6px;">Paper Subtitle (shown under college name)</label>
-                    <input type="text" id="paperSubtitle" value="Question Paper" 
-                           placeholder="e.g. MID-TERM EXAMINATION 2026"
-                           style="width:100%; padding:10px 14px; border:2px solid #cbd5e0; border-radius:8px; font-size:14px; margin-bottom:12px; box-sizing:border-box;">
-
                     <div id="typedRichNotepad"
                          contenteditable="true"
                          data-placeholder="Type questions here. Enter for new line. Use ƒx for math, 🖼 for image."
@@ -238,7 +233,6 @@
                         </div>
                         <math-field id="fxField"
                             math-virtual-keyboard-policy="auto"
-                            math-virtual-keyboard-layout="all"
                             style="width:100%; min-height:70px; font-size:20px; padding:10px;
                                    border:2px solid #cbd5e0; border-radius:8px; background:#fff; display:block;">
                         </math-field>
@@ -286,7 +280,7 @@
             "1D": "1D", "1M": "1M", "1N": "1N", "1E": "1E",
             "2D": "SAI1", "2M": "2M", "2N": "2N", "2E": "2E"
         };
-        const BACKUP_URL = 'https://script.google.com/macros/s/AKfycbyjw5usyLul2MvdOvApUvKKcvet_QIbnrzgx1N3IwL5Or402QBIU_XN1Js6nf27eRib/exec';
+        const BACKUP_URL ='https://script.google.com/macros/s/AKfycbw2HbLLvrYkqpD-5a71HOpxbMycgp5_shMl_bC9S-bcFUcKKMnEmRn8Bngs7q-x19LG/exec';
         const BACKUP_FOLDER_ID = '1C1D-oIuQew4br-EmGH3NbPfxOsQRtjIO';
 
         // ========== STATE ==========
@@ -628,8 +622,7 @@
                 chip.dataset.latex = latex;
                 chip.textContent = `\\( ${latex} \\)`;
 
-                richNotepad.focus();
-
+                // Resolve range BEFORE focusing (focus can collapse selection)
                 let range = savedMathRange;
                 if (!range || !richNotepad.contains(range.startContainer)) {
                     const sel = window.getSelection();
@@ -641,6 +634,8 @@
                         range.collapse(false);
                     }
                 }
+
+                richNotepad.focus();
 
                 range.deleteContents();
                 range.insertNode(chip);
@@ -684,6 +679,7 @@
                     await uploadToClassFolder(CLASS_REPO[selectedClass], `questions/${filename}`, base64);
 
                     const owner = getOrgForClass(selectedClass);
+                    // media.githubusercontent.com serves binary with CORS → html2canvas can bake it
                     const rawUrl = `https://media.githubusercontent.com/media/${owner}/${CLASS_REPO[selectedClass]}/main/questions/${filename}`;
 
                     const imgEl = document.createElement('img');
@@ -840,8 +836,8 @@
         function updateAnswerCount() {
             const content = document.getElementById('notepadContent').value;
             const letters = content.match(/[ABCD]/g) || [];
-            const numberSequences = content.match(/[0-9]+/g) || [];
-            document.getElementById('answerCount').textContent = letters.length + numberSequences.length;
+            const numbers = content.match(/\d+(?:\.\d+)?/g) || [];
+            document.getElementById('answerCount').textContent = letters.length + numbers.length;
         }
 
         function updateTypedQuestionCount() {
@@ -850,12 +846,11 @@
             document.getElementById('typedQuestionCount').textContent = blocks.length;
         }
 
-        // ========== PDF BUILDER ==========
+        // ========== PDF BUILDER (2nd-version pipeline: canvas-bake images) ==========
         async function buildQuestionPaperPDFBase64() {
             const content = serializeRichNotepad();
             if (!content.trim()) throw new Error('Nothing to export');
 
-            const subtitle = (document.getElementById('paperSubtitle').value || '').trim() || 'Question Paper';
             const dateStr = formatDateForDisplay(document.getElementById('selectedDate').value);
 
             const page = document.createElement('div');
@@ -872,9 +867,9 @@
             head.innerHTML = `
                 <div style="font-size:24px;font-weight:700;letter-spacing:1px;">LITTLE FLOWER JUNIOR COLLEGE, HYD-39</div>
                 <div style="position:relative;margin-top:6px;height:20px;">
-    <div style="position:absolute;left:0;right:0;text-align:center;font-size:14px;">${escapeHtmlPdf(subtitle)}</div>
-    <div style="position:absolute;right:0;top:0;font-size:13px;color:#333;">Date: ${dateStr}</div>
-</div>
+                    <div style="position:absolute;left:0;right:0;text-align:center;font-size:14px;">Question Paper — Class ${selectedClass}</div>
+                    <div style="position:absolute;right:0;top:0;font-size:13px;color:#333;">Date: ${dateStr}</div>
+                </div>
             `;
             page.appendChild(head);
 
@@ -925,29 +920,30 @@
                         return;
                     }
                     if (child.tagName === 'IMG') {
-    const srcUrl = child.dataset.rawUrl || child.src;
-    const token = 'img_' + Math.random().toString(36).slice(2);
-    // Start canvas bake in parallel
-    window['__pdfImg_' + token] = (async () => {
-        return await new Promise(resolve => {
-            const im = new Image();
-            im.crossOrigin = 'anonymous';
-            im.onload = () => {
-                const maxW = 660;
-                const scale = Math.min(1, maxW / im.naturalWidth);
-                const c = document.createElement('canvas');
-                c.width = Math.round(im.naturalWidth * scale);
-                c.height = Math.round(im.naturalHeight * scale);
-                c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-                resolve(c.toDataURL('image/png'));
-            };
-            im.onerror = () => resolve(null);
-            im.src = srcUrl;
-        });
-    })();
-    currentBlock.lines.push({ type: 'img', src: srcUrl, token: token });
-    return;
-}
+                        const srcUrl = child.dataset.rawUrl || child.src;
+                        const token = 'img_' + Math.random().toString(36).slice(2);
+                        // Start canvas bake in parallel
+                        window['__pdfImg_' + token] = (async () => {
+                            return await new Promise(resolve => {
+                                const im = new Image();
+                                im.crossOrigin = 'anonymous';
+                                im.onload = () => {
+                                    const maxW = 660;
+                                    const scale = Math.min(1, maxW / im.naturalWidth);
+                                    const c = document.createElement('canvas');
+                                    c.width = Math.round(im.naturalWidth * scale);
+                                    c.height = Math.round(im.naturalHeight * scale);
+                                    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+                                    try { resolve(c.toDataURL('image/png')); }
+                                    catch (e) { resolve(null); }
+                                };
+                                im.onerror = () => resolve(null);
+                                im.src = srcUrl;
+                            });
+                        })();
+                        currentBlock.lines.push({ type: 'img', src: srcUrl, token: token });
+                        return;
+                    }
                     if (child.tagName === 'BR') {
                         currentBlock.lines.push({ type: 'br' });
                         return;
@@ -1052,14 +1048,14 @@
                         span.textContent = `\\( ${line.latex} \\)`;
                         frag.appendChild(span);
                     } else if (line.type === 'img') {
-    flushOptions();
-    const img = document.createElement('img');
-    img.crossOrigin = 'anonymous';
-    img.src = line.src;
-    img.dataset.bakeToken = line.token;
-    img.style.cssText = 'display:block; margin:6px auto; max-width:100%; max-height:300px;';
-    frag.appendChild(img);
-}else if (line.type === 'br') {
+                        flushOptions();
+                        const img = document.createElement('img');
+                        img.crossOrigin = 'anonymous';
+                        img.src = line.src;
+                        img.dataset.bakeToken = line.token;
+                        img.style.cssText = 'display:block; margin:6px auto; max-width:100%; max-height:300px;';
+                        frag.appendChild(img);
+                    } else if (line.type === 'br') {
                         if (!frag.lastChild || frag.lastChild.nodeName !== 'BR') {
                             frag.appendChild(document.createElement('br'));
                         }
@@ -1072,28 +1068,30 @@
             });
 
             page.appendChild(body);
-             // --- Canvas-bake every image so html2canvas doesn't skip CORS ---
-          const allPdfImgs = Array.from(page.querySelectorAll('img[data-bake-token]'));
-await Promise.all(allPdfImgs.map(async (imgEl) => {
-    const token = imgEl.dataset.bakeToken;
-    const dataUrl = await window['__pdfImg_' + token];
-    if (dataUrl) {
-        // CRITICAL: replace the <img> entirely with a fresh one that has no crossorigin
-        const freshImg = document.createElement('img');
-        freshImg.src = dataUrl;
-        freshImg.style.cssText = imgEl.style.cssText;
-        freshImg.style.display = 'block';
-        freshImg.style.margin = '6px auto';
-        freshImg.style.maxWidth = '100%';
-        freshImg.style.maxHeight = '300px';
-        imgEl.parentNode.replaceChild(freshImg, imgEl);
-        await new Promise(r => {
-            if (freshImg.complete) return r();
-            freshImg.onload = r;
-            freshImg.onerror = r;
-        });
-    }
-}));
+
+            // --- Canvas-bake every image so html2canvas doesn't skip CORS ---
+            const allPdfImgs = Array.from(page.querySelectorAll('img[data-bake-token]'));
+            await Promise.all(allPdfImgs.map(async (imgEl) => {
+                const token = imgEl.dataset.bakeToken;
+                const dataUrl = await window['__pdfImg_' + token];
+                if (dataUrl) {
+                    // Replace <img> entirely with a fresh one that has no crossorigin
+                    const freshImg = document.createElement('img');
+                    freshImg.src = dataUrl;
+                    freshImg.style.cssText = imgEl.style.cssText;
+                    freshImg.style.display = 'block';
+                    freshImg.style.margin = '6px auto';
+                    freshImg.style.maxWidth = '100%';
+                    freshImg.style.maxHeight = '300px';
+                    imgEl.parentNode.replaceChild(freshImg, imgEl);
+                    await new Promise(r => {
+                        if (freshImg.complete) return r();
+                        freshImg.onload = r;
+                        freshImg.onerror = r;
+                    });
+                }
+            }));
+
             // Watermark ON TOP
             const wm = document.createElement('div');
             wm.textContent = 'LFJC';
@@ -1128,7 +1126,7 @@ await Promise.all(allPdfImgs.map(async (imgEl) => {
             let pdfBase64 = null;
             try {
                 const canvas = await html2canvas(page, {
-                    scale: 2, useCORS: true, allowTaint: true,
+                    scale: 2, useCORS: true, allowTaint: false,
                     backgroundColor: '#ffffff', logging: false, imageTimeout: 15000
                 });
                 const imgData = canvas.toDataURL('image/jpeg', 0.92);
@@ -1166,7 +1164,7 @@ await Promise.all(allPdfImgs.map(async (imgEl) => {
                     }
                 }
 
-                // Footer + Page number — on same line: copyright centered, Page X right
+                // Footer + Page number — on every page
                 const totalPages = pdf.internal.getNumberOfPages();
                 const fw = pdf.internal.pageSize.getWidth();
                 const fh = pdf.internal.pageSize.getHeight();
@@ -1197,10 +1195,6 @@ await Promise.all(allPdfImgs.map(async (imgEl) => {
                 document.body.removeChild(page);
             }
             return pdfBase64;
-        }
-
-        function escapeHtmlPdf(s) {
-            return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
         }
 
         // ========== ACK ==========
@@ -1308,15 +1302,12 @@ await Promise.all(allPdfImgs.map(async (imgEl) => {
                 console.warn('PDF build failed (upload continues):', e);
             }
 
-            // Local PDF download (in addition to Drive save)
             if (pdfBase64) {
                 try {
-                    const subtitle = (document.getElementById('paperSubtitle').value || 'Question Paper').trim();
                     const selectedDate = document.getElementById('selectedDate').value;
                     const [year, month, day] = selectedDate.split('-');
                     const filenameDate = `${day}-${month}-${year.slice(-2)}`;
-                    const safeSubtitle = subtitle.replace(/[\\/:*?"<>|]+/g, '-');
-                    const localFilename = `${safeSubtitle}_${selectedClass}_${filenameDate}.pdf`;
+                    const localFilename = `QuestionPaper_${selectedClass}_${filenameDate}.pdf`;
 
                     const byteArray = Uint8Array.from(atob(pdfBase64), c => c.charCodeAt(0));
                     const blob = new Blob([byteArray], { type: 'application/pdf' });
@@ -1328,7 +1319,6 @@ await Promise.all(allPdfImgs.map(async (imgEl) => {
                     a.click();
                     document.body.removeChild(a);
                     setTimeout(() => URL.revokeObjectURL(url), 3000);
-                    console.log('Local PDF download triggered:', localFilename);
                 } catch (e) {
                     console.warn('Local PDF download failed:', e);
                 }
@@ -1356,12 +1346,10 @@ await Promise.all(allPdfImgs.map(async (imgEl) => {
             if (pdfBase64) {
                 (async () => {
                     try {
-                        const subtitle = (document.getElementById('paperSubtitle').value || 'Question Paper').trim();
                         const selectedDate = document.getElementById('selectedDate').value;
                         const [year, month, day] = selectedDate.split('-');
                         const filenameDate = `${day}-${month}-${year.slice(-2)}`;
-                        const safeSubtitle = subtitle.replace(/[\\/:*?"<>|]+/g, '-');
-                        const pdfFilename = `${safeSubtitle}_${selectedClass}_${filenameDate}.pdf`;
+                        const pdfFilename = `QPaper_${selectedClass}_${filenameDate}.pdf`;
 
                         const res = await fetch(BACKUP_URL, {
                             method: 'POST',
@@ -1444,7 +1432,8 @@ await Promise.all(allPdfImgs.map(async (imgEl) => {
                         section: selectedClass,
                         filenameDate: filenameDate,
                         content: pdfContent,
-                        folderId: BACKUP_FOLDER_ID
+                        folderId: BACKUP_FOLDER_ID,
+                        kind: 'answer-key'
                     }),
                     redirect: 'follow'
                 });
