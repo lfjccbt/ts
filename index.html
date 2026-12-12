@@ -845,119 +845,154 @@
         }
 
         // ========== PDF BUILDER ==========
-        async function buildQuestionPaperPDFBase64() {
-            const content = serializeRichNotepad();
-            if (!content.trim()) throw new Error('Nothing to export');
+       async function buildQuestionPaperPDFBase64() {
+    const content = serializeRichNotepad();
+    if (!content.trim()) throw new Error('Nothing to export');
 
-            const page = document.createElement('div');
-            page.style.cssText = `
-                position: fixed; left: -99999px; top: 0;
-                width: 794px; min-height: 1123px; padding: 60px;
-                background: #ffffff; font-family: 'Times New Roman', serif;
-                color: #000; box-sizing: border-box; z-index: 1;
-            `;
+    const page = document.createElement('div');
+    page.style.cssText = `
+        position: fixed; left: -99999px; top: 0;
+        width: 794px; min-height: 1123px; padding: 60px;
+        background: #ffffff; font-family: 'Times New Roman', serif;
+        color: #000; box-sizing: border-box; z-index: 1;
+    `;
 
-            const wm = document.createElement('div');
-            wm.textContent = 'LFJC';
-            wm.style.cssText = `
-                position: absolute; top: 50%; left: 50%;
-                transform: translate(-50%, -50%) rotate(-45deg);
-                font-size: 220px; font-weight: 900;
-                color: rgba(0, 0, 0, 0.06); letter-spacing: 20px;
-                pointer-events: none; z-index: 0; white-space: nowrap; user-select: none;
-            `;
-            page.appendChild(wm);
+    // Watermark
+    const wm = document.createElement('div');
+    wm.textContent = 'LFJC';
+    wm.style.cssText = `
+        position: absolute; top: 50%; left: 50%;
+        transform: translate(-50%, -50%) rotate(-45deg);
+        font-size: 220px; font-weight: 900;
+        color: rgba(0, 0, 0, 0.06); letter-spacing: 20px;
+        pointer-events: none; z-index: 0; white-space: nowrap; user-select: none;
+    `;
+    page.appendChild(wm);
 
-            const head = document.createElement('div');
-            head.style.cssText = `position: relative; z-index: 1; text-align: center;
-                                  border-bottom: 3px double #000; padding-bottom: 12px; margin-bottom: 30px;`;
-            head.innerHTML = `
-                <div style="font-size:24px;font-weight:700;letter-spacing:1px;">LITTLE FLOWER JUNIOR COLLEGE, HYD-39</div>
-                <div style="font-size:14px;margin-top:6px;">Question Paper — Class ${selectedClass}</div>
-                <div style="font-size:12px;margin-top:4px;color:#444;">
-                    Date: ${formatDateForDisplay(document.getElementById('selectedDate').value)}
-                </div>
-            `;
-            page.appendChild(head);
+    // Header
+    const head = document.createElement('div');
+    head.style.cssText = `position: relative; z-index: 1; text-align: center;
+                          border-bottom: 3px double #000; padding-bottom: 12px; margin-bottom: 30px;`;
+    head.innerHTML = `
+        <div style="font-size:24px;font-weight:700;letter-spacing:1px;">LITTLE FLOWER JUNIOR COLLEGE, HYD-39</div>
+        <div style="font-size:14px;margin-top:6px;">Question Paper — Class ${selectedClass}</div>
+        <div style="font-size:12px;margin-top:4px;color:#444;">
+            Date: ${formatDateForDisplay(document.getElementById('selectedDate').value)}
+        </div>
+    `;
+    page.appendChild(head);
 
-            const clone = document.getElementById('typedRichNotepad').cloneNode(true);
-            clone.removeAttribute('contenteditable');
-            clone.removeAttribute('data-placeholder');
-            clone.removeAttribute('id');
-            clone.style.cssText = 'position:relative;z-index:1;white-space:pre-wrap;font-size:15px;line-height:1.7;padding:0;border:none;background:transparent;min-height:auto;overflow:visible;';
-            clone.querySelectorAll('img').forEach(img => {
+    // Body — rebuilt from the notepad, but math chips become fresh LaTeX spans (not already-rendered)
+    const body = document.createElement('div');
+    body.style.cssText = 'position:relative;z-index:1;font-size:15px;line-height:1.9;white-space:pre-wrap;';
+
+    const srcRoot = document.getElementById('typedRichNotepad');
+    const buildBody = (node, target) => {
+        node.childNodes.forEach(child => {
+            if (child.nodeType === 3) {
+                target.appendChild(document.createTextNode(child.textContent));
+                return;
+            }
+            if (child.nodeType !== 1) return;
+
+            if (child.classList && child.classList.contains('math-chip')) {
+                const span = document.createElement('span');
+                span.textContent = `\\( ${child.dataset.latex} \\)`;
+                target.appendChild(span);
+                return;
+            }
+            if (child.tagName === 'IMG') {
+                const img = document.createElement('img');
                 img.crossOrigin = 'anonymous';
+                img.src = child.dataset.rawUrl || child.src;
                 img.style.cssText = 'max-width:100%;max-height:300px;display:block;margin:10px auto;';
-                const src = img.getAttribute('src') || img.src;
-                img.src = '';
-                img.src = src;
-            });
-            page.appendChild(clone);
-
-            const foot = document.createElement('div');
-            foot.style.cssText = `position: relative; z-index: 1; text-align:center; font-size:11px; color:#666;
-                                  margin-top: 40px; border-top: 1px solid #ccc; padding-top: 10px;`;
-            foot.textContent = '© LFJC 2026 | All Rights Reserved';
-            page.appendChild(foot);
-
-            document.body.appendChild(page);
-
-            const imgs = Array.from(page.querySelectorAll('img'));
-            await Promise.all(imgs.map(img => {
-                if (img.complete && img.naturalWidth > 0) return Promise.resolve();
-                return new Promise(resolve => {
-                    img.onload = () => resolve();
-                    img.onerror = () => resolve();
-                });
-            }));
-
-            if (window.MathJax && MathJax.typesetPromise) {
-                try { await MathJax.typesetPromise([page]); } catch (e) {}
+                target.appendChild(img);
+                return;
             }
-
-            let pdfBase64 = null;
-            try {
-                const canvas = await html2canvas(page, {
-                    scale: 2, useCORS: true, allowTaint: false,
-                    backgroundColor: '#ffffff', logging: false, imageTimeout: 15000
-                });
-                const imgData = canvas.toDataURL('image/jpeg', 0.92);
-
-                const { jsPDF } = window.jspdf;
-                const pdf = new jsPDF('p', 'mm', 'a4');
-                const pageW = pdf.internal.pageSize.getWidth();
-                const pageH = pdf.internal.pageSize.getHeight();
-                const imgH = (canvas.height * pageW) / canvas.width;
-
-                if (imgH <= pageH) {
-                    pdf.addImage(imgData, 'JPEG', 0, 0, pageW, imgH);
-                } else {
-                    const pageHeightPx = Math.floor(canvas.width * (pageH / pageW));
-                    let sy = 0;
-                    while (sy < canvas.height) {
-                        const sliceH = Math.min(pageHeightPx, canvas.height - sy);
-                        const sliceCanvas = document.createElement('canvas');
-                        sliceCanvas.width = canvas.width;
-                        sliceCanvas.height = sliceH;
-                        const ctx = sliceCanvas.getContext('2d');
-                        ctx.drawImage(canvas, 0, sy, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
-                        const sliceImg = sliceCanvas.toDataURL('image/jpeg', 0.92);
-                        if (sy > 0) pdf.addPage();
-                        pdf.addImage(sliceImg, 'JPEG', 0, 0, pageW, (sliceH * pageW) / canvas.width);
-                        sy += sliceH;
-                    }
-                }
-
-                const arr = pdf.output('arraybuffer');
-                const bytes = new Uint8Array(arr);
-                let binary = '';
-                for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-                pdfBase64 = btoa(binary);
-            } finally {
-                document.body.removeChild(page);
+            if (child.tagName === 'BR') {
+                target.appendChild(document.createElement('br'));
+                return;
             }
-            return pdfBase64;
+            const isBlock = /^(DIV|P|LI)$/.test(child.tagName);
+            if (isBlock) {
+                const div = document.createElement('div');
+                target.appendChild(div);
+                buildBody(child, div);
+            } else {
+                buildBody(child, target);
+            }
+        });
+    };
+    buildBody(srcRoot, body);
+    page.appendChild(body);
+
+    // Footer
+    const foot = document.createElement('div');
+    foot.style.cssText = `position: relative; z-index: 1; text-align:center; font-size:11px; color:#666;
+                          margin-top: 40px; border-top: 1px solid #ccc; padding-top: 10px;`;
+    foot.textContent = '© LFJC 2026 | All Rights Reserved';
+    page.appendChild(foot);
+
+    document.body.appendChild(page);
+
+    // Wait for images
+    const imgs = Array.from(page.querySelectorAll('img'));
+    await Promise.all(imgs.map(img => {
+        if (img.complete && img.naturalWidth > 0) return Promise.resolve();
+        return new Promise(resolve => {
+            img.onload = () => resolve();
+            img.onerror = () => resolve();
+        });
+    }));
+
+    // Render math ONCE in the fresh page (no pre-rendered layer, no overlap)
+    if (window.MathJax && MathJax.typesetPromise) {
+        try { await MathJax.typesetPromise([page]); } catch (e) {}
+    }
+
+    let pdfBase64 = null;
+    try {
+        const canvas = await html2canvas(page, {
+            scale: 2, useCORS: true, allowTaint: false,
+            backgroundColor: '#ffffff', logging: false, imageTimeout: 15000
+        });
+        const imgData = canvas.toDataURL('image/jpeg', 0.92);
+
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF('p', 'mm', 'a4');
+        const pageW = pdf.internal.pageSize.getWidth();
+        const pageH = pdf.internal.pageSize.getHeight();
+        const imgH = (canvas.height * pageW) / canvas.width;
+
+        if (imgH <= pageH) {
+            pdf.addImage(imgData, 'JPEG', 0, 0, pageW, imgH);
+        } else {
+            const pageHeightPx = Math.floor(canvas.width * (pageH / pageW));
+            let sy = 0;
+            while (sy < canvas.height) {
+                const sliceH = Math.min(pageHeightPx, canvas.height - sy);
+                const sliceCanvas = document.createElement('canvas');
+                sliceCanvas.width = canvas.width;
+                sliceCanvas.height = sliceH;
+                const ctx = sliceCanvas.getContext('2d');
+                ctx.drawImage(canvas, 0, sy, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
+                const sliceImg = sliceCanvas.toDataURL('image/jpeg', 0.92);
+                if (sy > 0) pdf.addPage();
+                pdf.addImage(sliceImg, 'JPEG', 0, 0, pageW, (sliceH * pageW) / canvas.width);
+                sy += sliceH;
+            }
         }
+
+        const arr = pdf.output('arraybuffer');
+        const bytes = new Uint8Array(arr);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+        pdfBase64 = btoa(binary);
+    } finally {
+        document.body.removeChild(page);
+    }
+    return pdfBase64;
+}
 
         // ========== ACK ==========
         function showAcknowledgement(title, message, isSuccess) {
