@@ -204,6 +204,11 @@
                 <div class="format-hint">Type normally — Enter makes a new line. Use ƒx to insert math at the cursor. Use 🖼 to insert an image (auto-named). On Upload, questions.txt goes to GitHub, and the question paper PDF is saved to Drive (background).</div>
 
                 <div style="padding:15px;">
+                    <label style="font-weight:600; color:#374151; font-size:14px; display:block; margin-bottom:6px;">Paper Subtitle (shown under college name)</label>
+                    <input type="text" id="paperSubtitle" value="Question Paper" 
+                           placeholder="e.g. MID-TERM EXAMINATION 2026"
+                           style="width:100%; padding:10px 14px; border:2px solid #cbd5e0; border-radius:8px; font-size:14px; margin-bottom:12px; box-sizing:border-box;">
+
                     <div id="typedRichNotepad"
                          contenteditable="true"
                          data-placeholder="Type questions here. Enter for new line. Use ƒx for math, 🖼 for image."
@@ -846,15 +851,12 @@
         }
 
         // ========== PDF BUILDER ==========
-        // Features:
-        //  - LFJC watermark ON TOP (visible across whole page, over images, low opacity, no blur)
-        //  - Footer: bold "© LFJC 2026 | All Rights Reserved" centered, "Page X" right-aligned below
-        //  - Tight question spacing (Q#: rule)
-        //  - Options 4 per line, sorted A→B→C→D
-        //  - Clean math (no double-print)
         async function buildQuestionPaperPDFBase64() {
             const content = serializeRichNotepad();
             if (!content.trim()) throw new Error('Nothing to export');
+
+            const subtitle = (document.getElementById('paperSubtitle').value || '').trim() || 'Question Paper';
+            const dateStr = formatDateForDisplay(document.getElementById('selectedDate').value);
 
             const page = document.createElement('div');
             page.style.cssText = `
@@ -864,15 +866,14 @@
                 color: #000; box-sizing: border-box; z-index: 1;
             `;
 
-            // Header
+            // Header — college name + (subtitle | date) on one line
             const head = document.createElement('div');
-            head.style.cssText = `position: relative; z-index: 2; text-align: center;
-                                  border-bottom: 3px double #000; padding-bottom: 12px; margin-bottom: 20px;`;
+            head.style.cssText = 'position:relative;z-index:2;text-align:center;border-bottom:3px double #000;padding-bottom:10px;margin-bottom:16px;';
             head.innerHTML = `
                 <div style="font-size:24px;font-weight:700;letter-spacing:1px;">LITTLE FLOWER JUNIOR COLLEGE, HYD-39</div>
-                <div style="font-size:14px;margin-top:6px;">Question Paper — Class ${selectedClass}</div>
-                <div style="font-size:12px;margin-top:4px;color:#444;">
-                    Date: ${formatDateForDisplay(document.getElementById('selectedDate').value)}
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">
+                    <div style="font-size:14px;text-align:left;">${escapeHtmlPdf(subtitle)}</div>
+                    <div style="font-size:13px;color:#333;text-align:right;">Date: ${dateStr}</div>
                 </div>
             `;
             page.appendChild(head);
@@ -883,15 +884,13 @@
 
             const srcRoot = document.getElementById('typedRichNotepad');
 
-            // Convert notepad DOM to a list of "blocks" (questions), then render tightly
-            // Each block = { qLabel, lines: [{type, text|img|latex}] }
+            // Convert notepad DOM into blocks keyed by Q#: — tight spacing
             const blocks = [];
             let currentBlock = { qLabel: '', lines: [] };
 
             const pushText = (txt) => {
                 if (!txt) return;
                 const t = txt.replace(/\u00A0/g, ' ');
-                // Split on newlines to preserve them as separate lines
                 const parts = t.split('\n');
                 parts.forEach((p, i) => {
                     if (i > 0) currentBlock.lines.push({ type: 'br' });
@@ -902,12 +901,10 @@
             const detectQStart = (txt) => {
                 const m = (txt || '').match(/^\s*Q\s*(\d+)\s*[:.\)]/i);
                 if (m) {
-                    // Finalize previous block
                     if (currentBlock.qLabel || currentBlock.lines.length) {
                         blocks.push(currentBlock);
                     }
                     currentBlock = { qLabel: m[0].trim(), lines: [] };
-                    // Remaining text on same line after Q#:
                     const rest = txt.slice(m[0].length).trim();
                     if (rest) currentBlock.lines.push({ type: 'text', text: rest });
                     return true;
@@ -915,13 +912,11 @@
                 return false;
             };
 
-            // Walk DOM
             const walk = (node) => {
                 node.childNodes.forEach(child => {
                     if (child.nodeType === 3) {
                         const txt = child.textContent;
                         if (txt.trim() === '' && !txt.includes('\n')) return;
-                        // Check if this text starts a new question
                         if (detectQStart(txt)) return;
                         pushText(txt);
                         return;
@@ -942,7 +937,6 @@
                     }
                     const isBlock = /^(DIV|P|LI)$/.test(child.tagName);
                     if (isBlock) {
-                        // Check if the whole block starts a question
                         const txt = child.textContent || '';
                         if (detectQStart(txt)) return;
                         walk(child);
@@ -956,39 +950,83 @@
             walk(srcRoot);
 
             if (currentBlock.qLabel || currentBlock.lines.length) blocks.push(currentBlock);
+            if (blocks.length === 0) blocks.push({ qLabel: '', lines: currentBlock.lines });
 
-            // If nothing parsed as Q#, fall back to a single block
-            if (blocks.length === 0) {
-                blocks.push({ qLabel: '', lines: currentBlock.lines });
-            }
-
-            // Render blocks tightly
+            // Render blocks tightly with adaptive option packing
             blocks.forEach(blk => {
                 const wrap = document.createElement('div');
                 wrap.style.cssText = 'margin: 0 0 10px 0;';
 
                 if (blk.qLabel) {
                     const q = document.createElement('div');
-                    q.style.cssText = 'font-weight:700; margin: 0 0 2px 0;';
+                    q.style.cssText = 'font-weight:700; margin:0 0 2px 0;';
                     q.textContent = blk.qLabel;
                     wrap.appendChild(q);
                 }
 
-                // Build content, packing options
                 const frag = document.createDocumentFragment();
                 let optionBuffer = [];
 
+                // Measure helper — returns true if all options fit in `perRow` at 15px Times
+                const measureFits = (opts, perRow) => {
+                    const testWrap = document.createElement('div');
+                    testWrap.style.cssText = 'position:absolute;left:-99999px;top:0;font-family:"Times New Roman",serif;font-size:15px;';
+                    const usableWidth = 794 - 60 * 2; // page width minus padding
+                    const cellW = (usableWidth - 10 * (perRow - 1)) / perRow;
+                    let fits = true;
+                    opts.forEach(t => {
+                        const span = document.createElement('span');
+                        span.textContent = t;
+                        testWrap.appendChild(span);
+                        const w = span.getBoundingClientRect().width;
+                        if (w > cellW) fits = false;
+                    });
+                    document.body.appendChild(testWrap);
+                    // Re-measure after layout
+                    let fits2 = true;
+                    const spans = testWrap.querySelectorAll('span');
+                    spans.forEach(s => {
+                        if (s.getBoundingClientRect().width > cellW) fits2 = false;
+                    });
+                    document.body.removeChild(testWrap);
+                    return fits && fits2;
+                };
+
                 const flushOptions = () => {
                     if (optionBuffer.length === 0) return;
-                    const row = document.createElement('div');
-                    row.style.cssText = 'display:flex; gap:10px; margin:2px 0; align-items:flex-start;';
-                    optionBuffer.forEach(optText => {
-                        const cell = document.createElement('div');
-                        cell.style.cssText = 'flex:1 1 25%; min-width:0; font-size:15px; line-height:1.45;';
-                        cell.textContent = optText;
-                        row.appendChild(cell);
+                    // sort A→B→C→D
+                    optionBuffer.sort((x, y) => {
+                        const lx = (x || '').trim().match(/^([A-D])\)/);
+                        const ly = (y || '').trim().match(/^([A-D])\)/);
+                        return (lx ? lx[1] : '').localeCompare(ly ? ly[1] : '');
                     });
-                    frag.appendChild(row);
+
+                    // Choose best per-row: 4 → 2 → 1
+                    let perRow = 4;
+                    if (!measureFits(optionBuffer, 4)) {
+                        perRow = 2;
+                        if (!measureFits(optionBuffer, 2)) perRow = 1;
+                    }
+
+                    // Render in rows
+                    for (let i = 0; i < optionBuffer.length; i += perRow) {
+                        const rowItems = optionBuffer.slice(i, i + perRow);
+                        const row = document.createElement('div');
+                        row.style.cssText = `display:flex; gap:10px; margin:2px 0; align-items:flex-start;`;
+                        rowItems.forEach(t => {
+                            const cell = document.createElement('div');
+                            cell.style.cssText = `flex: 0 0 calc(${100 / perRow}% - ${10 * (perRow - 1) / perRow}px); min-width:0; font-size:15px; line-height:1.45; overflow-wrap:break-word;`;
+                            cell.textContent = t;
+                            row.appendChild(cell);
+                        });
+                        // pad with empty cells so alignment is right
+                        for (let k = rowItems.length; k < perRow; k++) {
+                            const pad = document.createElement('div');
+                            pad.style.cssText = `flex: 0 0 calc(${100 / perRow}% - ${10 * (perRow - 1) / perRow}px);`;
+                            row.appendChild(pad);
+                        }
+                        frag.appendChild(row);
+                    }
                     optionBuffer = [];
                 };
 
@@ -997,7 +1035,6 @@
                         const t = line.text.trim();
                         if (/^[A-D]\)/.test(t)) {
                             optionBuffer.push(t);
-                            if (optionBuffer.length === 4) flushOptions();
                             return;
                         }
                         flushOptions();
@@ -1005,6 +1042,7 @@
                         span.textContent = line.text;
                         frag.appendChild(span);
                     } else if (line.type === 'latex') {
+                        flushOptions();
                         const span = document.createElement('span');
                         span.textContent = `\\( ${line.latex} \\)`;
                         frag.appendChild(span);
@@ -1016,7 +1054,6 @@
                         img.style.cssText = 'display:block; margin:6px auto; max-width:100%; max-height:300px;';
                         frag.appendChild(img);
                     } else if (line.type === 'br') {
-                        // Collapse consecutive BRs
                         if (!frag.lastChild || frag.lastChild.nodeName !== 'BR') {
                             frag.appendChild(document.createElement('br'));
                         }
@@ -1030,7 +1067,7 @@
 
             page.appendChild(body);
 
-            // ===== WATERMARK ON TOP =====
+            // Watermark ON TOP
             const wm = document.createElement('div');
             wm.textContent = 'LFJC';
             wm.style.cssText = `
@@ -1056,7 +1093,6 @@
                 });
             }));
 
-            // Strip pre-rendered MathJax to avoid double-print
             page.querySelectorAll('mjx-container').forEach(el => el.remove());
 
             if (window.MathJax && MathJax.typesetPromise) {
@@ -1104,23 +1140,20 @@
                     }
                 }
 
-                // ===== Footer + Page number on every page =====
+                // Footer + Page number per page
                 const totalPages = pdf.internal.getNumberOfPages();
                 const fw = pdf.internal.pageSize.getWidth();
                 const fh = pdf.internal.pageSize.getHeight();
 
                 for (let p = 1; p <= totalPages; p++) {
                     pdf.setPage(p);
-                    // thin line
                     pdf.setDrawColor(180);
                     pdf.setLineWidth(0.3);
                     pdf.line(15, fh - 20, fw - 15, fh - 20);
-                    // bold copyright centered
                     pdf.setFontSize(10);
                     pdf.setFont('helvetica', 'bold');
                     pdf.setTextColor(60);
                     pdf.text('© LFJC 2026 | All Rights Reserved', fw / 2, fh - 13, { align: 'center' });
-                    // page number right-aligned below
                     pdf.setFontSize(9);
                     pdf.setFont('helvetica', 'normal');
                     pdf.setTextColor(120);
@@ -1136,6 +1169,10 @@
                 document.body.removeChild(page);
             }
             return pdfBase64;
+        }
+
+        function escapeHtmlPdf(s) {
+            return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
         }
 
         // ========== ACK ==========
@@ -1232,7 +1269,6 @@
 
             content = content.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
 
-            // 1) Build PDF FIRST (notepad still has content)
             progressFill.style.width = '20%';
             progressFill.textContent = '20%';
             progressText.textContent = 'Building question paper PDF…';
@@ -1244,7 +1280,6 @@
                 console.warn('PDF build failed (upload continues):', e);
             }
 
-            // 2) Upload questions.txt to GitHub
             progressFill.style.width = '50%';
             progressFill.textContent = '50%';
             progressText.textContent = 'Uploading questions.txt…';
@@ -1259,13 +1294,11 @@
             showAcknowledgement('Questions Uploaded!',
                 `✅ Questions uploaded to\n${owner}/${classFolder}/questions.txt\n\n🔄 Exam will update in 1-2 minutes\n\n📄 Question paper PDF is being saved to Drive in the background.`, true);
 
-            // 3) Clear notepad
             document.getElementById('typedRichNotepad').innerHTML = '';
             imageCounter = 0;
             updateTypedQuestionCount();
             updateUploadButton();
 
-            // 4) Send PDF to Drive (overwrite if same name)
             if (pdfBase64) {
                 (async () => {
                     try {
