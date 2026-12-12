@@ -1048,59 +1048,71 @@
         }
 
         // ===== TYPED QUESTIONS: upload questions.txt FIRST, then PDF to Drive in background =====
-        async function uploadTypedQuestions(progressFill, progressText, classFolder) {
-            let content = serializeRichNotepad();
-            if (content.length === 0) throw new Error('No typed questions to upload');
+       async function uploadTypedQuestions(progressFill, progressText, classFolder) {
+    let content = serializeRichNotepad();
+    if (content.length === 0) throw new Error('No typed questions to upload');
 
-            content = content.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
+    content = content.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '');
 
-            // ---- 1) CRITICAL: write questions.txt to GitHub ----
-            progressFill.style.width = '50%';
-            progressFill.textContent = '50%';
-            progressText.textContent = 'Uploading questions.txt…';
+    // 1) Build the PDF FIRST (notepad still has content)
+    progressFill.style.width = '20%';
+    progressFill.textContent = '20%';
+    progressText.textContent = 'Building question paper PDF…';
 
-            const base64Content = await textToBase64(content);
-            await uploadToClassFolder(classFolder, 'questions.txt', base64Content);
+    let pdfBase64 = null;
+    try {
+        pdfBase64 = await buildQuestionPaperPDFBase64();
+    } catch (e) {
+        console.warn('PDF build failed (upload continues):', e);
+    }
 
-            progressFill.style.width = '100%';
-            progressFill.textContent = '100%';
+    // 2) Upload questions.txt to GitHub
+    progressFill.style.width = '50%';
+    progressFill.textContent = '50%';
+    progressText.textContent = 'Uploading questions.txt…';
 
-            const owner = getOrgForClass(selectedClass);
-            showAcknowledgement('Questions Uploaded!',
-                `✅ Questions uploaded to\n${owner}/${classFolder}/questions.txt\n\n🔄 Exam will update in 1-2 minutes\n\n📄 Question paper PDF is being saved to Drive in the background.`, true);
+    const base64Content = await textToBase64(content);
+    await uploadToClassFolder(classFolder, 'questions.txt', base64Content);
 
-            // Clear notepad
-            document.getElementById('typedRichNotepad').innerHTML = '';
-            imageCounter = 0;
-            updateTypedQuestionCount();
-            updateUploadButton();
+    progressFill.style.width = '100%';
+    progressFill.textContent = '100%';
 
-            // ---- 2) NON-BLOCKING: build PDF → Drive ----
-            (async () => {
-                try {
-                    const pdfBase64 = await buildQuestionPaperPDFBase64();
-                    const selectedDate = document.getElementById('selectedDate').value;
-                    const [year, month, day] = selectedDate.split('-');
-                    const filenameDate = `${day}-${month}-${year.slice(-2)}`;
+    const owner = getOrgForClass(selectedClass);
+    showAcknowledgement('Questions Uploaded!',
+        `✅ Questions uploaded to\n${owner}/${classFolder}/questions.txt\n\n🔄 Exam will update in 1-2 minutes\n\n📄 Question paper PDF is being saved to Drive in the background.`, true);
 
-                    const res = await fetch(BACKUP_URL, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                        body: JSON.stringify({
-                            pdfBase64: pdfBase64,
-                            pdfFilename: `QPaper_${selectedClass}_${filenameDate}.pdf`,
-                            folderId: BACKUP_FOLDER_ID,
-                            kind: 'question-paper'
-                        }),
-                        redirect: 'follow'
-                    });
-                    console.log('Question paper PDF → Drive:', res.status, await res.text());
-                } catch (e) {
-                    console.warn('PDF to Drive skipped (does not affect upload):', e);
-                }
-            })();
-        }
+    // 3) Clear notepad (safe now — PDF already built)
+    document.getElementById('typedRichNotepad').innerHTML = '';
+    imageCounter = 0;
+    updateTypedQuestionCount();
+    updateUploadButton();
 
+    // 4) Send PDF to Drive
+    if (pdfBase64) {
+        (async () => {
+            try {
+                const selectedDate = document.getElementById('selectedDate').value;
+                const [year, month, day] = selectedDate.split('-');
+                const filenameDate = `${day}-${month}-${year.slice(-2)}`;
+
+                const res = await fetch(BACKUP_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({
+                        pdfBase64: pdfBase64,
+                        pdfFilename: `QPaper_${selectedClass}_${filenameDate}.pdf`,
+                        folderId: BACKUP_FOLDER_ID,
+                        kind: 'question-paper'
+                    }),
+                    redirect: 'follow'
+                });
+                console.log('Question paper PDF → Drive:', res.status, await res.text());
+            } catch (e) {
+                console.warn('PDF to Drive failed:', e);
+            }
+        })();
+    }
+}
         async function uploadAnswerKey(progressFill, progressText, classFolder) {
             const textarea = document.getElementById('notepadContent');
             let content = textarea.value.trim();
